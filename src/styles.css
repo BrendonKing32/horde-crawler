@@ -10,8 +10,8 @@ img{max-width:100%}
   --void:#0b0d12; --stone:#161a23; --stone-2:#1a1f2a; --wall:#363f53; --wall-hi:#56617a; --edge:#262c3a;
   --torch:#f2a541; --blood:#d6435b; --wisp:#c9b6ff; --rose:#e58fd0; --biter:#b9d36a; --ranger:#62d2c2; --mana:#5aa9ff; --life:#7fd18b; --gold:#e8c45a;
   --ink:#ece6d8; --dim:#8b90a1;
-  --display:"Pixelify Sans","Courier New",monospace;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --display:"Courier New",monospace;
+  --mono:ui-monospace,Menlo,Consolas,monospace;
   color-scheme:dark;
 }
 html{height:100%;box-sizing:border-box}
@@ -31,9 +31,14 @@ body{height:100%;background:var(--void);color:var(--ink);font-family:var(--mono)
 .stat{display:flex;gap:6px;align-items:baseline}
 .stat b{font-weight:600;color:var(--ink)}
 .stat.key b{color:var(--gold)} .stat.pot b{color:var(--mana)}
+.objectives{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 16px;line-height:1.35}
+.objectives b{color:var(--ink)} #gateStatus,#championStatus{color:var(--dim)}
 .stage{position:relative;flex:1;min-height:0;border:1px solid var(--edge);border-radius:6px;overflow:hidden;
   touch-action:none;user-select:none;-webkit-user-select:none;background:var(--void)}
 canvas{display:block;width:100%;height:100%}
+.map{position:absolute;top:8px;right:8px;width:min(206px,42%);padding:4px;background:rgba(11,13,18,.88);border:1px solid var(--edge);pointer-events:none}
+.map canvas{width:100%;height:auto;image-rendering:pixelated}
+.map-legend{font-size:10px;line-height:1.25;color:var(--ink)}
 .say{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 32px);
   font-family:var(--display);font-size:18px;color:var(--ink);text-align:center;text-wrap:balance;
   text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);opacity:0;transition:opacity .25s;pointer-events:none}
@@ -102,5 +107,14 @@ kbd{font-family:var(--mono);border:1px solid var(--edge);border-bottom-width:2px
 .res{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-variant-numeric:tabular-nums}
 .res div{display:grid;gap:2px}.res b{font-size:20px;font-family:var(--display)}
 .tag{font-size:10px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
+.history{max-width:620px;touch-action:pan-y}
+.history h3{margin:0 0 8px;font-family:var(--display);font-size:20px;color:var(--gold)}
+.history ol{margin:0;padding-left:28px;display:grid;gap:8px}
+.history li{padding:8px;background:var(--stone-2);border-radius:4px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.history li b{color:var(--torch)}
+.history li span{display:block;color:var(--dim)}
+.history ol:empty{display:none}
 @media (prefers-reduced-motion:reduce){.say,.bar i,.xpbar i{transition:none}}
 :root.reduced-effects .say,:root.reduced-effects .bar i,:root.reduced-effects .xpbar i{transition:none}
+/* phones: a smaller map without its legend, and the narrator line kept clear of it */
+@media (max-width:640px){.map{width:36%}.map-legend{display:none}.say{left:12px;transform:none;max-width:calc(64% - 28px);text-align:left;font-size:16px}}

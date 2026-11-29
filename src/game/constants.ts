@@ -17,7 +17,7 @@ export const HP_LOW = 150, HP_CRIT = 100;
 /** Champion guidance: every pattern telegraphs with a ring and a label before it acts. */
 export const BOSS_TIP = "Champion ahead: a ring and a warning mean it is winding up an attack. Defeat it to unlock the exit.";
 
-export const DISPLAY_FONT = '"Pixelify Sans","Courier New",monospace';
+export const DISPLAY_FONT = '"Courier New",monospace';
 
 /** Gate/lever pair colours, indexed by gate number (a/x, b/y, c/z). */
 export const PAIR = [C.mana, C.ranger, C.rose];

@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dungeon Horde Crawler</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 </head>
 <body>
 <div class="app">
@@ -22,11 +19,16 @@
       <span class="stat"><span class="lbl">Ability</span><b id="ab">Bulwark ready</b></span>
       <span class="stat"><span class="lbl">Time</span><b id="tm">0:00</b></span>
     </div>
+    <div class="objectives"><span><span class="lbl">Objective</span> <b id="objective">No active objective</b></span><span id="gateStatus"></span><span id="championStatus"></span></div>
     <button class="go pause" id="bPause" type="button" hidden aria-controls="ovPause">Pause</button>
     <span class="keyhint">Move <kbd>WASD</kbd> · Aim with mouse · Fire <kbd>Space</kbd> · Ability <kbd>E</kbd> · Potion <kbd>K</kbd> · Pause <kbd>P</kbd> / <kbd>Esc</kbd></span>
   </div>
   <div class="stage" id="stage" tabindex="-1" role="region" aria-label="Dungeon game">
     <canvas id="cv"></canvas>
+    <div class="map" aria-label="Floor map">
+      <canvas id="minimap" width="198" height="144" aria-label="Floor map: player, gates, levers, keys, vault doors, exit and champion"></canvas>
+      <div class="map-legend">@ you · G1–3/L1–3 matching gates/levers · K key · D door · X exit · B champion</div>
+    </div>
     <div class="say" id="say" aria-live="polite"></div>
     <div class="tutorial" id="tutorial" role="status" hidden></div>
     <div class="joyhint">Drag left to move · right to aim</div>
@@ -63,7 +65,7 @@
             <ol id="boardList"></ol>
           </div>
         </div>
-        <div class="areas" role="group" aria-label="Starting area for testing">
+        <div class="areas" id="testAreas" role="group" aria-label="Starting area for testing" hidden>
           <span class="lbl">Testing: start in</span>
           <div class="chips">
             <button class="chip" type="button" data-depth="1" aria-pressed="true">Crypt · F1</button>
@@ -104,7 +106,7 @@
           <dt>Potion</dt><dd><kbd>K</kbd> · POT button (blasts nearby enemies)</dd>
           <dt>Pause</dt><dd><kbd>P</kbd> or <kbd>Esc</kbd> · Pause button</dd>
         </dl>
-        <button class="go" id="goStart" type="button">Start run</button>
+        <div class="row"><button class="go" id="goStart" type="button">Start run</button><button class="go alt" id="startHistory" type="button">Run history</button></div>
       </div>
     </div>
     <div class="ov" id="ovPause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
@@ -147,7 +149,18 @@
         <p id="rRecap"></p>
         <p class="seedline">Seed <b id="eSeed">0</b> <button class="chip copy" type="button" data-copy="eSeed">Copy link</button></p>
         <p id="eChallenge" hidden></p>
-        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button></div>
+        <p id="saveNotice" hidden>Run could not be saved on this device.</p>
+        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button><button class="go alt" id="endHistory" type="button">Run history</button></div>
+      </div>
+    </div>
+    <div class="ov" id="ovHistory" hidden>
+      <div class="card history" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+        <span class="tag">Saved on this device</span>
+        <h2 id="historyTitle">Run history</h2>
+        <p id="historyNotice" hidden>Local storage is unavailable on this device.</p>
+        <section><h3>High scores</h3><ol id="highScores"></ol><p id="scoresEmpty">No high scores yet.</p></section>
+        <section><h3>Recent runs</h3><ol id="runHistory"></ol><p id="historyEmpty">No completed runs yet.</p></section>
+        <button class="go alt" id="closeHistory" type="button">Back</button>
       </div>
     </div>
   </div>

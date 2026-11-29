@@ -5,12 +5,13 @@ import { bindScreens, pauseRun, pickClass, resumeRun } from "./game/flow";
 import { hud } from "./game/hud";
 import { bindInput } from "./game/input";
 import { chooseUpgrade } from "./game/progression";
-import { initCanvas, render } from "./game/render";
+import { initCanvas, initMinimap, render } from "./game/render";
 import { S, newFloor } from "./game/state";
 import { update } from "./game/update";
 
 const stage = $("stage");
 initCanvas($<HTMLCanvasElement>("cv"));
+initMinimap($<HTMLCanvasElement>("minimap"));
 bindScreens();
 bindInput(stage, {
   isPlaying: () => S.state === "play" && !document.hidden,
