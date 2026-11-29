@@ -13,7 +13,7 @@ export function pauseRun() {
 
 export function resumeRun() {
   if (S.state !== "paused" || document.hidden || !setPaused(false)) return;
-  releaseInput();
+  releaseTouch();
   $("ovPause").hidden = true;
   $("stage").focus({ preventScroll: true });
 }

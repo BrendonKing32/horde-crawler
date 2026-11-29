@@ -42,6 +42,8 @@ document.addEventListener("visibilitychange", () => {
   else if (S.state === "paused") $("goResume").focus();
 });
 
+addEventListener("blur", pauseRun);
+
 function frame(now: number) {
   if (S.state === "play" && !document.hidden) {
     const dt = prev === null ? 0 : Math.min(0.05, (now - prev) / 1000);

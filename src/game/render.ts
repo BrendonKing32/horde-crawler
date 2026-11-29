@@ -27,8 +27,14 @@ export function initCanvas(canvas: HTMLCanvasElement) {
   resize();
 }
 
+/** Animation clock: advances with real time except while paused. */
+let clock = 0, last: number | null = null;
+
 export function render() {
-  const p = S.p, now = S.time;
+  const t = performance.now() / 1000;
+  if (S.state !== "paused" && last !== null) clock += Math.min(0.05, t - last);
+  last = t;
+  const p = S.p, now = clock;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = C.void;
   ctx.fillRect(0, 0, cw, ch);

@@ -36,7 +36,11 @@ export function releaseTouch() {
   $("bFire").classList.remove("down");
 }
 
+/** Keys held when input was released; their repeats are ignored until a fresh press. */
+const stale = new Set<string>();
+
 export function releaseInput() {
+  for (const k of input.keys) stale.add(k);
   input.keys.clear();
   releaseTouch();
 }
@@ -46,12 +50,13 @@ export function bindInput(stage: HTMLElement, hooks: InputHooks) {
     const k = e.key.toLowerCase();
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && hooks.isPlaying()) e.preventDefault();
     if (hooks.onKey(k, e.repeat)) { e.preventDefault(); return; }
-    if (e.repeat && !input.keys.has(k)) { e.preventDefault(); return; }
-    if (hooks.isPlaying()) input.keys.add(k);
+    if (e.repeat && (stale.has(k) || S.state === "paused")) { e.preventDefault(); return; }
+    stale.delete(k);
+    input.keys.add(k);
     if (hooks.isPlaying() && (k === "k" || k === "q") && !e.repeat) input.potionReq = true;
     if (hooks.isPlaying() && k === "e" && !e.repeat) input.abilityReq = true;
   });
-  addEventListener("keyup", (e) => input.keys.delete(e.key.toLowerCase()));
+  addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); input.keys.delete(k); stale.delete(k); });
   addEventListener("blur", releaseInput);
 
   // touch: drag on the left 60% of the stage is a floating joystick
