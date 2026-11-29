@@ -8,7 +8,7 @@ import { baseStats, newFloor, settings } from "../src/game/state";
 import type { Enemy } from "../src/game/types";
 import { update } from "../src/game/update";
 
-vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn() }));
+vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn(), tutorial: vi.fn(), resetTutorial: vi.fn(), tipSeen: vi.fn() }));
 
 afterEach(() => { input.keys.clear(); input.abilityReq = false; settings.cls = "warden"; vi.restoreAllMocks(); });
 

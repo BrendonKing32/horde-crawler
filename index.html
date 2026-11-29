@@ -11,7 +11,7 @@
 <body>
 <div class="app">
   <div class="hud" aria-live="off">
-    <div class="hp"><span class="lbl">Health</span><span class="val" id="hpv">500</span><div class="bar"><i id="hpb" style="width:100%"></i></div></div>
+    <div class="hp"><span class="lbl">Health</span><span class="val" id="hpv">500</span><span class="lbl" id="hpWarning" hidden>Low · find food</span><div class="bar"><i id="hpb" style="width:100%"></i></div></div>
     <div class="stats">
       <span class="stat"><span class="lbl">Floor</span><b id="fl">1</b></span>
       <span class="stat"><span class="lbl">Level</span><b id="lv">1</b><span class="xpbar" aria-hidden="true"><i id="xpb" style="width:0%"></i></span></span>
@@ -27,7 +27,8 @@
   </div>
   <div class="stage" id="stage" tabindex="-1" role="region" aria-label="Dungeon game">
     <canvas id="cv"></canvas>
-    <div class="say" id="say"></div>
+    <div class="say" id="say" aria-live="polite"></div>
+    <div class="tutorial" id="tutorial" role="status" hidden></div>
     <div class="joyhint">Drag left to move · right to aim</div>
     <div class="pad">
       <button class="b-pot" id="bPot" type="button" aria-label="Use potion">POT</button>
@@ -38,7 +39,7 @@
       <div class="card">
         <span class="tag">Prototype · procedural floors</span>
         <h1>Dungeon Horde Crawler</h1>
-        <p>Your health drains every second. Smash spawners, eat food, find keys and levers, and reach the exit to go deeper. Kills earn XP for upgrades. Only a potion stops the reaper, and don't shoot the food.</p>
+        <p>Health drains every second. Fight through the dungeon, find food, and reach the exit. Tips appear as you explore.</p>
         <div class="classes" role="group" aria-label="Choose a class">
           <button class="cls" type="button" data-cls="warden" aria-pressed="true" style="--c:var(--torch)"><b>Warden</b><span>Heavy armor, hard-hitting shots. Bulwark halves monster damage briefly. Press 1.</span></button>
           <button class="cls" type="button" data-cls="ranger" aria-pressed="false" style="--c:var(--ranger)"><b>Ranger</b><span>Fast, rapid long-range fire. Quickstep dashes through danger. Press 2.</span></button>
@@ -100,7 +101,7 @@
           <dt>Aim</dt><dd>Mouse pointer · drag right side on touch</dd>
           <dt>Fire</dt><dd><kbd>Space</kbd> or <kbd>J</kbd> · mouse button · FIRE button</dd>
           <dt>Ability</dt><dd><kbd>E</kbd> · ability button</dd>
-          <dt>Potion</dt><dd><kbd>K</kbd> · POT button (clears the screen)</dd>
+          <dt>Potion</dt><dd><kbd>K</kbd> · POT button (blasts nearby enemies)</dd>
           <dt>Pause</dt><dd><kbd>P</kbd> or <kbd>Esc</kbd> · Pause button</dd>
         </dl>
         <button class="go" id="goStart" type="button">Start run</button>
@@ -143,6 +144,7 @@
           <div><span class="lbl">Level</span><b id="rLvl">1</b></div>
           <div class="wide"><span class="lbl">Build</span><b id="rBuild">Unshaped</b></div>
         </div>
+        <p id="rRecap"></p>
         <p class="seedline">Seed <b id="eSeed">0</b> <button class="chip copy" type="button" data-copy="eSeed">Copy link</button></p>
         <p id="eChallenge" hidden></p>
         <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button></div>

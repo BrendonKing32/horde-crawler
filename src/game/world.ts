@@ -52,7 +52,7 @@ export function movePlayer(dx: number, dy: number) {
   const d = door as [number, number] | null;
   if (!d) {
     if (quicksand) sayOnce("quicksand", "Quicksand blocks your path, but shots can cross it.");
-    if (gate && S.time > S.lockSay) { S.lockSay = S.time + 3; say("Sealed. Find the lever that matches its color."); }
+    if (gate && S.time > S.lockSay) { S.lockSay = S.time + 3; say("Sealed. Find the lever with the matching number."); }
     return;
   }
   if (p.keys > 0) { p.keys--; openDoor(d[0], d[1]); say("Door unlocked."); }

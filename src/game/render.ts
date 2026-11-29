@@ -217,7 +217,12 @@ function drawFloor(x: number, y: number, c: string, now: number) {
     ctx.fillStyle = C.gold;
     for (let i = 0; i < 4; i++) ctx.fillRect(px + 5 + i * 7, py + 3, 3, T - 6);
     ctx.fillRect(px + 3, py + T / 2 - 2, T - 6, 4);
-  } else if (GATES.includes(c)) drawGate(px, py, PAIR[GATES.indexOf(c)], 1);
+  } else if (GATES.includes(c)) {
+    const id = GATES.indexOf(c);
+    drawGate(px, py, PAIR[id], 1);
+    ctx.fillStyle = C.ink; ctx.font = `700 12px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+    ctx.fillText(String(id + 1), px + T / 2, py + T / 2 + 4);
+  }
 }
 
 function drawAstralBeam() {
@@ -315,6 +320,8 @@ function drawFloorObjects(now: number) {
     ctx.fillStyle = "#2a2f3b"; ctx.fillRect(x - 9, y + 3, 18, 6); ctx.fillStyle = C.dim; ctx.fillRect(x - 9, y + 3, 18, 2);
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx, hy, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = C.ink; ctx.font = `700 10px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+    ctx.fillText(String(l.id + 1), x, y + 18);
   }
   for (const g of S.gens) {
     if (!inView(g.x, g.y)) continue;
@@ -446,6 +453,8 @@ function drawBoss(e: Enemy, now: number) {
     ctx.strokeStyle = `rgba(${look.ring},${0.35 + wind * 0.5})`;
     ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.stroke();
     if (pattern !== "brute") { ctx.beginPath(); ctx.arc(e.x, e.y, 34 + pulse, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = C.ink; ctx.font = `700 10px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+    ctx.fillText(pattern === "brute" ? "CHARGE!" : pattern === "warlock" ? "BOLTS!" : "BROOD!", e.x, e.y - (e.enraged ? 44 : 36));
   }
   ctx.fillStyle = `rgba(${look.ring},.14)`; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.fill();
   ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : look.body;

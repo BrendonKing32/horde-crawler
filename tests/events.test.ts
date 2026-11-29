@@ -7,7 +7,7 @@ import { update } from "../src/game/update";
 import { EVENTS, EVENT_CHARS, EVENT_KINDS, EVENT_MIN_DIST, placeEvent, type EventKind } from "../src/gen/events";
 import { areaOf, buildFloor, generate, type FloorMap } from "../src/gen/generator";
 
-vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn() }));
+vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn(), tutorial: vi.fn(), resetTutorial: vi.fn(), tipSeen: vi.fn() }));
 
 afterEach(() => { settings.seed = null; settings.startDepth = 1; input.keys.clear(); vi.restoreAllMocks(); });
 
@@ -62,7 +62,7 @@ describe("floor event placement", () => {
     expect(placed).toBeGreaterThan(60);
     expect(placed).toBeLessThan(140);
     expect(kinds.size).toBe(EVENT_KINDS.length);
-  });
+  }, 30_000); // builds 200 floors; like the generator suite, it can pass 5s on a loaded CI runner
 
   it("is deterministic for a seed and leaves tents intact", () => {
     for (const depth of [3, 22, 47]) {

@@ -9,7 +9,7 @@ import type { Carry, Player } from "../src/game/types";
 import { update } from "../src/game/update";
 import { makeRand } from "../src/gen/rng";
 
-vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn() }));
+vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn(), tutorial: vi.fn(), resetTutorial: vi.fn(), tipSeen: vi.fn() }));
 
 afterEach(() => { input.keys.clear(); vi.restoreAllMocks(); });
 

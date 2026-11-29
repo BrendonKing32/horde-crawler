@@ -2,10 +2,10 @@ import {
   challengeFor, parseSeed, readBoard, readLastSeed, recordEntry, safeStore, seedLink, writeLastSeed,
   type BoardEntry, type ChallengeKind,
 } from "./challenge";
-import type { ClassId } from "./constants";
+import { BOSS_TIP, type ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
 import { releaseInput, releaseTouch } from "./input";
-import { say } from "./narrator";
+import { resetTutorial, say, tutorial } from "./narrator";
 import { buildName } from "./progression";
 import { gameSettings, saveSettings, type GameSettings } from "./settings";
 import { S, newFloor, setPaused, settings } from "./state";
@@ -35,12 +35,15 @@ export function startRun() {
   // challenge seeds stay out of "Replay last": that button is for free runs
   if (!settings.challenge) writeLastSeed(safeStore(), settings.runSeed);
   showSeed();
+  resetTutorial();
   S.state = "play";
   $("ovStart").hidden = true;
   $("ovEnd").hidden = true;
   const c = settings.challenge;
   if (c) say(`${c.label} challenge. Everyone gets the same floors.`);
   else say(S.depth > 1 ? `Floor ${S.depth}: ${S.area.name}.` : "Health drains every second. Keep moving.");
+  tutorial("move", "Move with WASD or arrows, or drag the left side on touch.");
+  if (S.bossFloor) tutorial("boss", BOSS_TIP);
 }
 
 function showSeed() {
@@ -55,11 +58,12 @@ export function nextFloor() {
   p.score += 100 * S.depth;
   newFloor({
     depth: S.depth + 1, hp: p.hp, potions: p.potions, score: p.score, time: S.time,
-    kills: S.kills, smashed: S.smashed, st: p.st, level: p.level, xp: p.xp, ups: p.ups, pending: S.pending,
+    kills: S.kills, smashed: S.smashed, st: p.st, level: p.level, xp: p.xp, ups: p.ups, pending: S.pending, feedback: S.feedback,
   });
   S.state = "play";
   releaseTouch();
   say(S.depth % 5 === 1 ? `Floor ${S.depth}: ${S.area.name}.` : `Floor ${S.depth}. Deeper and hungrier.`);
+  if (S.bossFloor) tutorial("boss", BOSS_TIP);
 }
 
 export function bossClear() {
@@ -89,6 +93,10 @@ export function endRun(won: boolean) {
     const { rank, board } = recordEntry(safeStore(), c.key, entry);
     line.textContent = rank ? `${c.label}: rank ${rank} of ${board.length} on this device.` : `${c.label}: outside this device's top ${board.length}.`;
   }
+  const f = S.feedback;
+  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  $("rRecap").textContent = `Opened ${count(f.gates, "gate")} and found ${count(f.keys, "key")}. Ate ${f.food} food${f.foodLost ? ` and shot ${f.foodLost}` : ""}; used ${count(f.potions, "potion")}, stopped ${count(f.reapers, "reaper")}, and defeated ${count(f.bosses, "champion")}.`;
+  resetTutorial();
   $("ovEnd").hidden = false;
   $("goAgain").focus();
 }

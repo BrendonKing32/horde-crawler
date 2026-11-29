@@ -12,7 +12,7 @@ import { simulate, summarise, type SimResult, type SimSpec } from "./sim";
 // the project has no @types/node; this is all the sweep needs from it
 declare const process: { env: Record<string, string | undefined>; stdout: { write(text: string): void } };
 
-vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn() }));
+vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn(), tutorial: vi.fn(), resetTutorial: vi.fn(), tipSeen: vi.fn() }));
 vi.mock("../src/game/flow", async () => {
   // read S through the namespace: it is a live binding reassigned by newFloor
   const state = await import("../src/game/state");

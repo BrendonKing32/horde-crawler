@@ -1,9 +1,9 @@
-import { ABILITIES } from "./constants";
+import { ABILITIES, HP_CRIT, HP_LOW } from "./constants";
 import { $, fmtTime } from "./dom";
 import { xpNeed } from "./progression";
 import { S } from "./state";
 
-const ids = ["lv", "xpb", "fl", "hpv", "hpb", "sc", "ky", "pt", "gn", "tm", "ab"] as const;
+const ids = ["lv", "xpb", "fl", "hpv", "hpb", "hpWarning", "sc", "ky", "pt", "gn", "tm", "ab"] as const;
 type HudId = (typeof ids)[number];
 let el: Record<HudId, HTMLElement> | null = null;
 const last: Record<string, string> = {};
@@ -17,9 +17,11 @@ const width = (k: HudId, pct: number, digits: number) => {
 
 export function hud() {
   el ??= Object.fromEntries(ids.map((id) => [id, $(id)])) as Record<HudId, HTMLElement>;
-  const p = S.p, hp = Math.max(0, Math.ceil(p.hp)), low = hp <= 150;
+  const p = S.p, hp = Math.max(0, Math.ceil(p.hp)), low = hp <= HP_LOW;
   set("hpv", String(hp));
   el.hpv.classList.toggle("low", low);
+  if (last.hpWarningHidden !== String(!low)) { last.hpWarningHidden = String(!low); el.hpWarning.hidden = !low; }
+  if (low) set("hpWarning", hp <= HP_CRIT ? "Critical · find food now" : "Low · find food");
   width("hpb", (hp / p.maxHp) * 100, 1);
   el.hpb.classList.toggle("low", low);
   set("fl", String(S.depth));

@@ -7,7 +7,7 @@ import { newFloor, settings } from "../src/game/state";
 import { update } from "../src/game/update";
 import { move, solidAt } from "../src/game/world";
 
-vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn() }));
+vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn(), tutorial: vi.fn(), resetTutorial: vi.fn(), tipSeen: vi.fn() }));
 
 describe("desert", () => {
   it("blocks movement but permits both sides to shoot over quicksand", () => {
