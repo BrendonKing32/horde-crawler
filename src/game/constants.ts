@@ -75,4 +75,11 @@ export const hash = (x: number, y: number) => {
   return h ^ (h >>> 16);
 };
 
-export const reducedMotion = () => gameSettings.reducedEffects || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+let motionQuery: MediaQueryList | null = null, motionSource: typeof matchMedia | null = null;
+/** Reuses one MediaQueryList per matchMedia function instead of querying every frame. */
+export const reducedMotion = () => {
+  if (gameSettings.reducedEffects) return true;
+  if (typeof matchMedia !== "function") return false;
+  if (motionSource !== matchMedia) { motionSource = matchMedia; motionQuery = matchMedia("(prefers-reduced-motion: reduce)"); }
+  return !!motionQuery?.matches;
+};

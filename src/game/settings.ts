@@ -6,7 +6,7 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: Readonly<GameSettings> = {
-  sound: true,
+  sound: false,
   reducedEffects: false,
   aimStyle: "pointer",
   touchSensitivity: "normal",

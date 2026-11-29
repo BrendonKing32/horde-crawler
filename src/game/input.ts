@@ -49,8 +49,9 @@ export function releaseTouch() {
 
 export function bindInput(stage: HTMLElement, hooks: InputHooks) {
   addEventListener("keydown", (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     const k = e.key.toLowerCase();
+    // Leave keys to a focused settings control, except the 1/2/3 pick shortcuts it doesn't use.
+    if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) && !["1", "2", "3"].includes(k)) return;
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && hooks.isPlaying()) e.preventDefault();
     if (hooks.onKey(k)) { e.preventDefault(); return; }
     input.keys.add(k);

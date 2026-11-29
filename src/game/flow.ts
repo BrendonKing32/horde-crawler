@@ -67,8 +67,14 @@ export function bindScreens() {
   applyEffects();
   sound.addEventListener("change", () => { gameSettings.sound = sound.checked; saveSettings(gameSettings); });
   effects.addEventListener("change", () => { gameSettings.reducedEffects = effects.checked; applyEffects(); saveSettings(gameSettings); });
+  const joyHint = document.querySelector<HTMLElement>(".joyhint");
+  const applyAim = () => {
+    if (joyHint) joyHint.textContent = gameSettings.aimStyle === "pointer" ? "Drag left to move · right to aim" : "Drag left to move";
+  };
+  applyAim();
   aim.addEventListener("change", () => {
     gameSettings.aimStyle = aim.value as GameSettings["aimStyle"];
+    applyAim();
     releaseTouch();
     saveSettings(gameSettings);
   });
