@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "sweep": "SWEEP=1 vitest run tests/sweep.test.ts"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

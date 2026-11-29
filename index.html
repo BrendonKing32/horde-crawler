@@ -42,6 +42,25 @@
         <div class="classes" role="group" aria-label="Choose a class">
           <button class="cls" type="button" data-cls="warden" aria-pressed="true" style="--c:var(--torch)"><b>Warden</b><span>Heavy armor, hard-hitting shots. Bulwark halves monster damage briefly. Press 1.</span></button>
           <button class="cls" type="button" data-cls="ranger" aria-pressed="false" style="--c:var(--ranger)"><b>Ranger</b><span>Fast, rapid long-range fire. Quickstep dashes through danger. Press 2.</span></button>
+          <button class="cls" type="button" data-cls="arcanist" aria-pressed="false" style="--c:var(--wisp)"><b>Arcanist</b><span>Steady mid-range bolts. Nova bursts piercing bolts in every direction, best from the middle of a horde. Press 3.</span></button>
+          <button class="cls" type="button" data-cls="sapper" aria-pressed="false" style="--c:var(--gold)"><b>Sapper</b><span>Weak shots, short cooldown. Blast mines arm after a moment and blow when monsters step close; up to three at once. Press 4.</span></button>
+        </div>
+        <div class="runopts">
+          <div class="seedrow">
+            <label class="lbl" for="seedIn">Seed</label>
+            <input id="seedIn" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="32" placeholder="random" aria-describedby="seedHint">
+            <button class="chip" type="button" id="lastSeed" hidden>Replay last</button>
+          </div>
+          <span class="hint" id="seedHint">Same seed, same floors. Leave blank for a random run.</span>
+          <div class="chips" role="group" aria-label="Run type">
+            <button class="chip" type="button" data-challenge="" aria-pressed="true">Free run</button>
+            <button class="chip" type="button" data-challenge="daily" aria-pressed="false">Daily challenge</button>
+            <button class="chip" type="button" data-challenge="weekly" aria-pressed="false">Weekly challenge</button>
+          </div>
+          <div class="board" id="board" hidden>
+            <span class="lbl" id="boardTitle">Daily</span>
+            <ol id="boardList"></ol>
+          </div>
         </div>
         <div class="areas" role="group" aria-label="Starting area for testing">
           <span class="lbl">Testing: start in</span>
@@ -91,6 +110,7 @@
       <div class="card">
         <h2 id="pauseTitle">Run paused</h2>
         <p>Your run is frozen. Resume when you're ready. Switching tabs also pauses the run.</p>
+        <p class="seedline">Seed <b id="pSeed">0</b> <button class="chip copy" type="button" data-copy="pSeed">Copy link</button></p>
         <button class="go" id="goResume" type="button">Resume run</button>
         <p>Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
       </div>
@@ -121,7 +141,10 @@
           <div><span class="lbl">Kills</span><b id="rKills">0</b></div>
           <div><span class="lbl">Spawners smashed</span><b id="rGens">0</b></div>
           <div><span class="lbl">Level</span><b id="rLvl">1</b></div>
+          <div class="wide"><span class="lbl">Build</span><b id="rBuild">Unshaped</b></div>
         </div>
+        <p class="seedline">Seed <b id="eSeed">0</b> <button class="chip copy" type="button" data-copy="eSeed">Copy link</button></p>
+        <p id="eChallenge" hidden></p>
         <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button></div>
       </div>
     </div>

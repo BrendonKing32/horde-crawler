@@ -1,4 +1,6 @@
 import type { AreaTheme, ClassStats } from "./constants";
+import type { BossPattern } from "./difficulty";
+import type { EventKind } from "../gen/events";
 
 export interface Vec { x: number; y: number }
 
@@ -12,6 +14,10 @@ export interface PlayerStats extends ClassStats {
   split: number;
   /** Enemies a shot passes through. */
   pierce: number;
+  /** Explosive-shot blast radius in pixels. */
+  blast: number;
+  /** Wall bounces for ricochet shots. */
+  bounces: number;
 }
 
 export interface Player extends Vec {
@@ -82,6 +88,13 @@ export interface Enemy extends Vec {
   chargeX?: number;
   chargeY?: number;
   sporeCd?: number;
+  // champion
+  pattern?: BossPattern;
+  enraged?: boolean;
+  castCd?: number;
+  castWind?: number;
+  /** Called in by a champion; counts toward its brood cap. */
+  minion?: boolean;
 }
 
 export interface Spawner extends Vec {
@@ -98,6 +111,8 @@ export interface Spawner extends Vec {
 
 export type PickupType = "F" | "O" | "K" | "$";
 export interface Pickup extends Vec { type: PickupType; alive: boolean }
+/** One optional floor event (shrine, cache, idol), used at most once. */
+export interface FloorEvent extends Vec { kind: EventKind; tx: number; ty: number; used: boolean }
 export interface Lever extends Vec { id: number; on: boolean }
 export interface Coffin extends Vec { tx: number; ty: number; hp: number; alive: boolean; hit: number }
 export interface Trap extends Vec {
@@ -116,7 +131,9 @@ export interface Shot extends Vec {
   style?: "explosive" | "ricochet";
   bounces?: number;
 }
-export interface EnemyShot extends Vec { vx: number; vy: number; life: number }
+/** Sapper mine: arms after `arm` seconds, then blows when an enemy steps close. */
+export interface Mine extends Vec { arm: number; dead?: boolean }
+export interface EnemyShot extends Vec { vx: number; vy: number; life: number; /** Damage source for attribution; archers by default. */ src?: DamageSource }
 export interface Bomb { sx: number; sy: number; tx: number; ty: number; t: number; dur: number; dead?: boolean }
 export interface Balloon extends Vec { vx: number; vy: number; t: number; c: string; dead?: boolean }
 export interface Cloud extends Vec { t: number; r: number; seed: number }
@@ -126,6 +143,11 @@ export interface Pop extends Vec { text: string; color: string; t: number }
 export interface Boom extends Vec { t: number }
 export interface GateOpening { tx: number; ty: number; id: number; t: number }
 export interface Camera { x: number; y: number; w: number; h: number }
+
+/** Where player damage came from; tallied per floor in World.hurtBy. */
+export type DamageSource =
+  | "drain" | "grunt" | "biter" | "shieldbearer" | "reaper" | "boss" | "champion bolt"
+  | "arrow" | "bomb" | "balloon" | "bile" | "poison" | "rock" | "spikes" | "press" | "shrine";
 
 export type GameState = "ready" | "play" | "paused" | "levelup" | "bossclear" | "over";
 
@@ -171,6 +193,7 @@ export interface World {
   shots: Shot[];
   enemyShots: EnemyShot[];
   bombs: Bomb[];
+  mines: Mine[];
   balloons: Balloon[];
   clouds: Cloud[];
   rocks: Rock[];
@@ -198,4 +221,9 @@ export interface World {
   flick: boolean;
   bossFloor: boolean;
   bossDefeated: boolean;
+  event: FloorEvent | null;
+  /** Cursed idol taken: spawners run faster for the rest of the floor. */
+  curse: boolean;
+  /** Health actually lost this floor, by source. */
+  hurtBy: Partial<Record<DamageSource, number>>;
 }

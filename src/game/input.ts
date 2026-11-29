@@ -59,9 +59,11 @@ export function releaseInput() {
 export function bindInput(stage: HTMLElement, hooks: InputHooks) {
   addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
-    // Leave keys to a focused settings control, except the 1/2/3 pick shortcuts it doesn't use.
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if ((tag === "INPUT" || tag === "SELECT") && !["1", "2", "3"].includes(k)) return;
+    // Leave keys to a focused form control, except the 1-4 pick shortcuts it doesn't use.
+    // A text field (the seed box) keeps every key, digits included.
+    const target = e.target as HTMLInputElement | null, tag = target?.tagName;
+    if (tag === "INPUT" && target!.type === "text") return;
+    if ((tag === "INPUT" || tag === "SELECT") && !["1", "2", "3", "4"].includes(k)) return;
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && hooks.isPlaying()) e.preventDefault();
     if (hooks.onKey(k, e.repeat)) { e.preventDefault(); return; }
     if (e.repeat && (stale.has(k) || S.state === "paused")) { e.preventDefault(); return; }

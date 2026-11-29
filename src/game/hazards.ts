@@ -35,7 +35,7 @@ function enemyShots(dt: number) {
     for (let i = 0; i < steps; i++) {
       shot.x += shot.vx * travel / steps; shot.y += shot.vy * travel / steps;
       if (solidAt(Math.floor(shot.x / T), Math.floor(shot.y / T), true)) { hit = true; break; }
-      if (Math.hypot(shot.x - S.p.x, shot.y - S.p.y) < S.p.r + 3) { hurt(mobDamage(14, S.depth)); hit = true; break; }
+      if (Math.hypot(shot.x - S.p.x, shot.y - S.p.y) < S.p.r + 3) { hurt(mobDamage(14, S.depth), false, shot.src ?? "arrow"); hit = true; break; }
     }
     shot.life -= dt;
     if (!hit && shot.life > 0) remaining.push(shot);
@@ -52,7 +52,7 @@ function bombs(dt: number) {
     b.dead = true;
     S.booms.push({ x: b.tx, y: b.ty, t: 0.35 });
     if (S.area.plague) S.clouds.push({ x: b.tx, y: b.ty, t: 4, r: 40, seed: Math.random() * 9 });
-    if (!p.ups.blastShield && Math.hypot(p.x - b.tx, p.y - b.ty) < 34) hurt(mobDamage(28, S.depth));
+    if (!p.ups.blastShield && Math.hypot(p.x - b.tx, p.y - b.ty) < 34) hurt(mobDamage(28, S.depth), false, "bomb");
   }
   S.bombs = S.bombs.filter((b) => !b.dead);
 }
@@ -72,7 +72,7 @@ function pools(dt: number): boolean {
   if (!on || p.ups.antitoxin) { p.poolT = 0; return false; }
   p.poolT += dt;
   sayOnce("pool", "Bile. It clings and burns.");
-  while (p.poolT >= 0.5) { p.poolT -= 0.5; hurt(1, true); p.hurt = Math.min(1, p.hurt + 0.05); }
+  while (p.poolT >= 0.5) { p.poolT -= 0.5; hurt(1, true, "bile"); p.hurt = Math.min(1, p.hurt + 0.05); }
   return true;
 }
 
@@ -82,7 +82,7 @@ function poison(dt: number, inCloud: boolean) {
   if (!inCloud) { p.cloudT = 0; return; }
   p.cloudT += dt;
   sayOnce("cloud", "Plague cloud. It slows and sickens. Get clear.");
-  while (p.cloudT >= 0.5) { p.cloudT -= 0.5; hurt(3, true); p.hurt = Math.min(1, p.hurt + 0.12); }
+  while (p.cloudT >= 0.5) { p.cloudT -= 0.5; hurt(3, true, "poison"); p.hurt = Math.min(1, p.hurt + 0.12); }
 }
 
 /** Carnival: bulbs flicker for ~1.2s, then go dark for 3.5s every 12-18s. */
@@ -104,7 +104,7 @@ function balloons(dt: number) {
     b.vx += ((bx / bd) * 58 - b.vx) * dt * 0.9;
     b.vy += ((by / bd) * 58 - b.vy) * dt * 0.9;
     b.x += b.vx * dt; b.y += b.vy * dt; b.t -= dt;
-    if (bd < p.r + 9) { b.dead = true; hurt(mobDamage(15, S.depth)); S.booms.push({ x: b.x, y: b.y, t: 0.25 }); }
+    if (bd < p.r + 9) { b.dead = true; hurt(mobDamage(15, S.depth), false, "balloon"); S.booms.push({ x: b.x, y: b.y, t: 0.25 }); }
     else if (b.t <= 0) { b.dead = true; S.booms.push({ x: b.x, y: b.y, t: 0.2 }); }
   }
   S.balloons = S.balloons.filter((b) => !b.dead);
@@ -130,7 +130,7 @@ function caveIns(dt: number) {
     if (r.t < r.dur) continue;
     r.dead = true;
     S.booms.push({ x: r.x, y: r.y, t: 0.35 });
-    if (!p.ups.blastShield && Math.hypot(p.x - r.x, p.y - r.y) < 30) hurt(25);
+    if (!p.ups.blastShield && Math.hypot(p.x - r.x, p.y - r.y) < 30) hurt(25, false, "rock");
     for (const e of S.enemies)
       if (!e.dead && e.type !== "reaper" && !e.under && Math.hypot(e.x - r.x, e.y - r.y) < 30) { e.hp -= 3; e.hit = 0.1; if (e.hp <= 0) killEnemy(e); }
   }
@@ -148,7 +148,7 @@ function spikes() {
     if (!tr.up) continue;
     if (!tr.hitP && Math.abs(p.x - tr.x) < 16 && Math.abs(p.y - tr.y) < 16) {
       tr.hitP = true;
-      if (!p.ups.surefooted) hurt(tr.kind === "press" ? 18 : 12);
+      if (!p.ups.surefooted) hurt(tr.kind === "press" ? 18 : 12, false, tr.kind === "press" ? "press" : "spikes");
       if (tr.kind === "press") sayOnce("press", "Crushing presses. Watch the warning lights.");
       else sayOnce("trap", "Spike traps. Time your crossing.");
     }
