@@ -7,6 +7,7 @@ import { $, fmtTime } from "./dom";
 import { releaseInput, releaseTouch } from "./input";
 import { say } from "./narrator";
 import { buildName } from "./progression";
+import { gameSettings, saveSettings, type GameSettings } from "./settings";
 import { S, newFloor, setPaused, settings } from "./state";
 
 export function pauseRun() {
@@ -149,6 +150,31 @@ export function pickClass(c: ClassId) {
 export function bindScreens() {
   $("bPause").addEventListener("click", pauseRun);
   $("goResume").addEventListener("click", resumeRun);
+  const sound = $<HTMLInputElement>("settingSound"), effects = $<HTMLInputElement>("settingEffects");
+  const aim = $<HTMLSelectElement>("settingAim"), sensitivity = $<HTMLSelectElement>("settingSensitivity");
+  sound.checked = gameSettings.sound;
+  effects.checked = gameSettings.reducedEffects;
+  aim.value = gameSettings.aimStyle;
+  sensitivity.value = gameSettings.touchSensitivity;
+  const applyEffects = () => document.documentElement.classList.toggle("reduced-effects", gameSettings.reducedEffects);
+  applyEffects();
+  sound.addEventListener("change", () => { gameSettings.sound = sound.checked; saveSettings(gameSettings); });
+  effects.addEventListener("change", () => { gameSettings.reducedEffects = effects.checked; applyEffects(); saveSettings(gameSettings); });
+  const joyHint = document.querySelector<HTMLElement>(".joyhint");
+  const applyAim = () => {
+    if (joyHint) joyHint.textContent = gameSettings.aimStyle === "pointer" ? "Drag left to move · right to aim" : "Drag left to move";
+  };
+  applyAim();
+  aim.addEventListener("change", () => {
+    gameSettings.aimStyle = aim.value as GameSettings["aimStyle"];
+    applyAim();
+    releaseTouch();
+    saveSettings(gameSettings);
+  });
+  sensitivity.addEventListener("change", () => {
+    gameSettings.touchSensitivity = sensitivity.value as GameSettings["touchSensitivity"];
+    saveSettings(gameSettings);
+  });
   const chips = [...document.querySelectorAll<HTMLButtonElement>(".chip")];
   for (const b of chips) b.addEventListener("click", () => {
     settings.startDepth = Number(b.dataset.depth);

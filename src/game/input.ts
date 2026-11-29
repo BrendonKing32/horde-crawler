@@ -1,8 +1,19 @@
 import { $ } from "./dom";
+import { gameSettings } from "./settings";
 import { S } from "./state";
 import type { Vec } from "./types";
 
 export interface Joystick { id: number; ox: number; oy: number; x: number; y: number }
+
+export function touchRadius() {
+  return 50 / (gameSettings.touchSensitivity === "low" ? 0.75 : gameSettings.touchSensitivity === "high" ? 1.5 : 1);
+}
+
+export function touchAim(joy: Joystick | null): Vec | null {
+  if (!joy) return null;
+  const x = joy.x - joy.ox, y = joy.y - joy.oy, length = Math.hypot(x, y);
+  return length > touchRadius() * 0.24 ? { x: x / length, y: y / length } : null;
+}
 
 /** Current input. Keys are lower-cased KeyboardEvent.key values. */
 export const input = {
@@ -48,6 +59,11 @@ export function releaseInput() {
 export function bindInput(stage: HTMLElement, hooks: InputHooks) {
   addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
+    // Leave keys to a focused form control, except the 1-4 pick shortcuts it doesn't use.
+    // A text field (the seed box) keeps every key, digits included.
+    const target = e.target as HTMLInputElement | null, tag = target?.tagName;
+    if (tag === "INPUT" && target!.type === "text") return;
+    if ((tag === "INPUT" || tag === "SELECT") && !["1", "2", "3", "4"].includes(k)) return;
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && hooks.isPlaying()) e.preventDefault();
     if (hooks.onKey(k, e.repeat)) { e.preventDefault(); return; }
     if (e.repeat && (stale.has(k) || S.state === "paused")) { e.preventDefault(); return; }
@@ -71,14 +87,14 @@ export function bindInput(stage: HTMLElement, hooks: InputHooks) {
     if (q.x < q.w * 0.6 && !input.joy) {
       input.joy = { id: e.pointerId, ox: q.x, oy: q.y, x: q.x, y: q.y };
       try { stage.setPointerCapture(e.pointerId); } catch { /* not all browsers allow capture here */ }
-    } else if (q.x >= q.w * 0.6 && !input.aimJoy) {
+    } else if (q.x >= q.w * 0.6 && gameSettings.aimStyle === "pointer" && !input.aimJoy) {
       input.aimJoy = { id: e.pointerId, ox: q.x, oy: q.y, x: q.x, y: q.y };
       try { stage.setPointerCapture(e.pointerId); } catch { /* not all browsers allow capture here */ }
     }
   });
   stage.addEventListener("pointermove", (e) => {
     if (!hooks.isPlaying()) return;
-    if (e.pointerType === "mouse" && S.cam) {
+    if (e.pointerType === "mouse" && gameSettings.aimStyle === "pointer" && S.cam) {
       const r = stage.getBoundingClientRect(), q = local(e);
       input.aim = { x: S.cam.x + (q.x / r.width) * S.cam.w, y: S.cam.y + (q.y / r.height) * S.cam.h };
     }

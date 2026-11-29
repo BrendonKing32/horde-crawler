@@ -1,3 +1,5 @@
+import { gameSettings } from "./settings";
+
 /** Tile size in world pixels. */
 export const T = 32;
 
@@ -99,5 +101,11 @@ export const hash = (x: number, y: number) => {
   return h ^ (h >>> 16);
 };
 
-/** False where matchMedia is unavailable (headless simulation). */
-export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+let motionQuery: MediaQueryList | null = null, motionSource: typeof matchMedia | null = null;
+/** Reuses one MediaQueryList per matchMedia function instead of querying every frame. */
+export const reducedMotion = () => {
+  if (gameSettings.reducedEffects) return true;
+  if (typeof matchMedia !== "function") return false;
+  if (motionSource !== matchMedia) { motionSource = matchMedia; motionQuery = matchMedia("(prefers-reduced-motion: reduce)"); }
+  return !!motionQuery?.matches;
+};

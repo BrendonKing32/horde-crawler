@@ -77,6 +77,24 @@
             <button class="chip" type="button" data-depth="46" aria-pressed="false">Shifting Desert · F46</button>
           </div>
         </div>
+        <fieldset class="preferences">
+          <legend class="lbl">Settings</legend>
+          <label><input id="settingSound" type="checkbox"> Sound <span>(audio not yet available)</span></label>
+          <label><input id="settingEffects" type="checkbox"> Reduced effects</label>
+          <label for="settingAim">Aim style
+            <select id="settingAim">
+              <option value="pointer">Mouse / touch aim</option>
+              <option value="movement">Movement direction</option>
+            </select>
+          </label>
+          <label for="settingSensitivity">Touch sensitivity
+            <select id="settingSensitivity">
+              <option value="low">Low</option>
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+        </fieldset>
         <dl class="ctl">
           <dt>Move</dt><dd><kbd>WASD</kbd> or arrows · drag left side</dd>
           <dt>Aim</dt><dd>Mouse pointer · drag right side on touch</dd>
