@@ -119,6 +119,7 @@ kbd{font-family:var(--mono);border:1px solid var(--edge);border-bottom-width:2px
 .ach select,.ach textarea{font:inherit;font-size:calc(12px*var(--ts));background:var(--stone-2);color:var(--ink);border:1px solid var(--edge);border-radius:4px;padding:4px}
 .ach select{max-width:100%}
 .ach textarea{width:100%;box-sizing:border-box;resize:vertical}
+.pwa-note{margin:0;font-size:calc(12px*var(--ts));color:var(--mana);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .modline,.ach-earned{color:var(--gold);font-size:calc(12px*var(--ts));margin:0}
 .history li{padding:8px;background:var(--stone-2);border-radius:4px;font-size:calc(12px*var(--ts));line-height:1.5;overflow-wrap:anywhere}
 .history li b{color:var(--torch)}

@@ -29,6 +29,10 @@ Finished runs (out of health, or ending the run after a champion) are saved in t
 
 **Achievements** (start or end screen) lists 16 achievements for floors, champions, areas, classes, builds and challenges, each with its rule shown up front. Some unlock a cosmetic player trail or an opt-in starting modifier (Hunger: faster health drain; Empty flask: no starting potion). Rewards never raise combat stats, so a fresh profile plays exactly like everyone else, and modifiers are ignored in daily and weekly challenges. The same screen can copy a text backup of your settings, run history and achievements, and restore one on another device.
 
+### Install and offline play
+
+The production build is an installable web app: use your browser's **Install** / **Add to Home Screen**. After one visit online, the game loads and plays fully offline, with settings, run history and achievements intact. When a new version is deployed, the start and end screens say **A new version is ready** with a **Reload to update** button. The update downloads in the background and is never applied mid-run. Page loads go to the network first whenever you're online, so a fixed deploy always gets through even if the cached copy is broken.
+
 ### Seeds and challenges
 
 Every run has a seed, shown on the pause and run-end screens with a **Copy link** button. The same seed always builds the same floors. Type a seed (a number, or any text) on the start screen, click **Replay last** (your last free run; challenge seeds aren't offered there), or open a link with `?seed=1234` to replay one.
@@ -82,6 +86,7 @@ Every run has a seed, shown on the pause and run-end screens with a **Copy link*
 ```
 src/
   main.ts            boot + game loop
+  pwa.ts             service-worker registration, offline / update messages
   gen/               pure floor generation (no DOM; tested directly)
     rng.ts           seeded PRNG
     layouts.ts       one layout function per area
@@ -114,6 +119,6 @@ Champion timers and damage live in `BOSS` in `src/game/difficulty.ts`; mob scali
 
 ## Deploying
 
-`npm run build` produces a static site in `dist/` (relative asset paths, so it works from any subfolder).
+`npm run build` produces a static site in `dist/` (relative asset paths, so it works from any subfolder). The build also writes `dist/sw.js`: `build/pwa.ts` fills `build/sw-template.js` with the list of built files and a cache version hashed from their contents, so each deploy gets a fresh cache and old ones are deleted. `public/` holds the web app manifest, icons (`icons/icon.svg` is the source; the PNGs are rendered from it) and `_headers`, which tells Cloudflare to revalidate the page, manifest and worker on every load and to cache the hashed `assets/` forever. The service worker only registers in production builds, so `npm run dev` is never cached.
 
 It deploys to Cloudflare Workers as static assets via `wrangler.jsonc` (no Worker script). In the Cloudflare dashboard, set the build command to `npm run build` and the deploy command to `npx wrangler deploy`. From your own machine, `npm run deploy` builds and deploys in one step (run `npx wrangler login` once first).

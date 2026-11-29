@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dungeon Horde Crawler</title>
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="A top-down horde dungeon crawler. Plays offline once installed.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Horde Crawler">
 </head>
 <body>
 <div class="app">
@@ -117,6 +124,7 @@
           <dt>Pause</dt><dd><kbd>P</kbd> or <kbd>Esc</kbd> · Pause button</dd>
         </dl>
         <p class="modline" id="modLine" hidden></p>
+        <p class="pwa-note" id="pwaStart" role="status" hidden><span></span> <button class="chip" type="button" hidden>Reload to update</button></p>
         <div class="row"><button class="go" id="goStart" type="button">Start run</button><button class="go alt" id="startHistory" type="button">Run history</button><button class="go alt" id="startAch" type="button">Achievements</button></div>
       </div>
     </div>
@@ -162,6 +170,7 @@
         <p id="eChallenge" hidden></p>
         <p id="eAch" class="ach-earned" hidden></p>
         <p id="saveNotice" hidden>Run could not be saved on this device.</p>
+        <p class="pwa-note" id="pwaEnd" role="status" hidden><span></span> <button class="chip" type="button" hidden>Reload to update</button></p>
         <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button><button class="go alt" id="endHistory" type="button">Run history</button><button class="go alt" id="endAch" type="button">Achievements</button></div>
       </div>
     </div>
