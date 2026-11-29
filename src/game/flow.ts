@@ -1,7 +1,12 @@
-import type { ClassId } from "./constants";
+import {
+  challengeFor, parseSeed, readBoard, readLastSeed, recordEntry, safeStore, seedLink, writeLastSeed,
+  type BoardEntry, type ChallengeKind,
+} from "./challenge";
+import { BOSS_TIP, type ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
 import { releaseInput, releaseTouch } from "./input";
 import { resetTutorial, say, tutorial } from "./narrator";
+import { buildName } from "./progression";
 import { gameSettings, saveSettings, type GameSettings } from "./settings";
 import { S, newFloor, setPaused, settings } from "./state";
 
@@ -19,16 +24,32 @@ export function resumeRun() {
   $("stage").focus({ preventScroll: true });
 }
 
+/** The run type picked on the start screen; a challenge seed is resolved when the run starts. */
+let runKind: ChallengeKind | null = null;
+
 export function startRun() {
   releaseTouch();
+  settings.challenge = runKind ? challengeFor(runKind) : null;
+  settings.seed = parseSeed($<HTMLInputElement>("seedIn").value);
   newFloor();
+  // challenge seeds stay out of "Replay last": that button is for free runs
+  if (!settings.challenge) writeLastSeed(safeStore(), settings.runSeed);
+  showSeed();
   resetTutorial();
   S.state = "play";
   $("ovStart").hidden = true;
   $("ovEnd").hidden = true;
-  say(S.depth > 1 ? `Floor ${S.depth}: ${S.area.name}.` : "Health drains every second. Keep moving.");
+  const c = settings.challenge;
+  if (c) say(`${c.label} challenge. Everyone gets the same floors.`);
+  else say(S.depth > 1 ? `Floor ${S.depth}: ${S.area.name}.` : "Health drains every second. Keep moving.");
   tutorial("move", "Move with WASD or arrows, or drag the left side on touch.");
-  if (S.bossFloor) tutorial("boss", "Champion ahead: dodge its charge and defeat it to unlock the exit.");
+  if (S.bossFloor) tutorial("boss", BOSS_TIP);
+}
+
+function showSeed() {
+  const seed = String(settings.runSeed);
+  $("pSeed").textContent = seed;
+  $("eSeed").textContent = seed;
 }
 
 /** Carry the run onto the next floor. Clearing a floor is worth 100 x floor number. */
@@ -42,7 +63,7 @@ export function nextFloor() {
   S.state = "play";
   releaseTouch();
   say(S.depth % 5 === 1 ? `Floor ${S.depth}: ${S.area.name}.` : `Floor ${S.depth}. Deeper and hungrier.`);
-  if (S.bossFloor) tutorial("boss", "Champion ahead: dodge its charge and defeat it to unlock the exit.");
+  if (S.bossFloor) tutorial("boss", BOSS_TIP);
 }
 
 export function bossClear() {
@@ -64,12 +85,68 @@ export function endRun(won: boolean) {
   $("rGens").textContent = String(S.smashed);
   $("rFloor").textContent = String(S.depth);
   $("rLvl").textContent = String(S.p.level);
+  $("rBuild").textContent = buildName(S.p.ups);
+  const c = settings.challenge, line = $("eChallenge");
+  line.hidden = !c;
+  if (c) {
+    const entry: BoardEntry = { score: S.p.score, depth: S.depth, time: Math.round(S.time), cls: settings.cls, build: buildName(S.p.ups), at: Date.now() };
+    const { rank, board } = recordEntry(safeStore(), c.key, entry);
+    line.textContent = rank ? `${c.label}: rank ${rank} of ${board.length} on this device.` : `${c.label}: outside this device's top ${board.length}.`;
+  }
   const f = S.feedback;
   const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   $("rRecap").textContent = `Opened ${count(f.gates, "gate")} and found ${count(f.keys, "key")}. Ate ${f.food} food${f.foodLost ? ` and shot ${f.foodLost}` : ""}; used ${count(f.potions, "potion")}, stopped ${count(f.reapers, "reaper")}, and defeated ${count(f.bosses, "champion")}.`;
   resetTutorial();
   $("ovEnd").hidden = false;
   $("goAgain").focus();
+}
+
+/** Show the local leaderboard for the selected challenge. */
+function showBoard() {
+  const box = $("board");
+  box.hidden = !runKind;
+  if (!runKind) return;
+  const c = challengeFor(runKind), list = $("boardList");
+  $("boardTitle").textContent = `${c.label} · seed ${c.seed} · best on this device`;
+  list.innerHTML = "";
+  const board = readBoard(safeStore(), c.key);
+  if (!board.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "No finished runs yet.";
+    list.append(li);
+  }
+  for (const e of board) {
+    const li = document.createElement("li");
+    li.textContent = `${e.score} · floor ${e.depth} · ${fmtTime(e.time)} · ${e.cls} · ${e.build}`;
+    list.append(li);
+  }
+}
+
+function refreshReplay() {
+  const last = readLastSeed(safeStore()), replay = $("lastSeed");
+  replay.hidden = last === null;
+  replay.textContent = `Replay last (${last})`;
+}
+
+function pickRunKind(kind: ChallengeKind | null) {
+  runKind = kind;
+  document.querySelectorAll<HTMLElement>(".chip[data-challenge]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.challenge || null) === kind)));
+  $<HTMLInputElement>("seedIn").disabled = !!kind;
+  showBoard();
+}
+
+/** Copy a link that replays this seed; fall back to showing the seed if the clipboard is unavailable. */
+async function copySeed(button: HTMLElement) {
+  const link = seedLink(location.href, settings.runSeed);
+  try {
+    await navigator.clipboard.writeText(link);
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Copy failed";
+    button.title = link;
+  }
+  setTimeout(() => { button.textContent = "Copy link"; }, 1800);
 }
 
 export function pickClass(c: ClassId) {
@@ -112,7 +189,18 @@ export function bindScreens() {
     chips.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   });
   document.querySelectorAll<HTMLElement>(".cls[data-cls]").forEach((b) => b.addEventListener("click", () => pickClass(b.dataset.cls as ClassId)));
-  $("goClass").addEventListener("click", () => { $("ovEnd").hidden = true; $("ovStart").hidden = false; $("goStart").focus(); });
+  $("goClass").addEventListener("click", () => { $("ovEnd").hidden = true; $("ovStart").hidden = false; showBoard(); refreshReplay(); $("goStart").focus(); });
+  const seedIn = $<HTMLInputElement>("seedIn");
+  const linked = new URLSearchParams(location.search).get("seed");
+  if (parseSeed(linked) !== null) seedIn.value = linked!.trim();
+  $("lastSeed").addEventListener("click", () => {
+    const last = readLastSeed(safeStore());
+    if (last !== null) { pickRunKind(null); seedIn.value = String(last); }
+  });
+  refreshReplay();
+  document.querySelectorAll<HTMLElement>(".chip[data-challenge]").forEach((b) =>
+    b.addEventListener("click", () => pickRunKind((b.dataset.challenge || null) as ChallengeKind | null)));
+  document.querySelectorAll<HTMLElement>(".copy").forEach((b) => b.addEventListener("click", () => { void copySeed(b); }));
   $("goStart").addEventListener("click", startRun);
   $("goAgain").addEventListener("click", startRun);
   $("bossContinue").addEventListener("click", () => { $("ovBoss").hidden = true; nextFloor(); });

@@ -1,4 +1,5 @@
 import "./styles.css";
+import { CLASS_ORDER } from "./game/constants";
 import { $ } from "./game/dom";
 import { bindScreens, pauseRun, pickClass, resumeRun } from "./game/flow";
 import { hud } from "./game/hud";
@@ -25,8 +26,8 @@ bindInput(stage, {
     if (S.state === "paused" && k === "tab") { $("goResume").focus(); return true; }
     if (S.state === "levelup" && ["1", "2", "3"].includes(k)) { chooseUpgrade(Number(k) - 1); return true; }
     if (S.state !== "play" && !$("ovStart").hidden) {
-      if (k === "1") pickClass("warden");
-      if (k === "2") pickClass("ranger");
+      const cls = CLASS_ORDER[Number(k) - 1];
+      if (cls) pickClass(cls);
     }
     return false;
   },

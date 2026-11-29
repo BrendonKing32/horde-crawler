@@ -1,7 +1,9 @@
+import { eventKindOf } from "../gen/events";
 import { AREA, LEVERS, areaOf, buildFloor } from "../gen/generator";
 import { AREAS, CLASSES, T, type ClassId } from "./constants";
-import { mobHealth } from "./difficulty";
-import type { Carry, Coffin, Lever, Pickup, PickupType, Spawner, Trap, Vec, World } from "./types";
+import { BOSS, bossHealth, bossPattern } from "./difficulty";
+import type { Challenge } from "./challenge";
+import type { Carry, Coffin, Enemy, FloorEvent, Lever, Pickup, PickupType, PlayerStats, Spawner, Trap, Vec, World } from "./types";
 
 /** The live floor. Reassigned by newFloor(); other modules read it through this live binding. */
 export let S: World;
@@ -18,13 +20,31 @@ export const settings = {
   cls: "warden" as ClassId,
   /** Testing: which floor a fresh run starts on. */
   startDepth: 1,
+  /** Seed for the next fresh run; null picks a random one. */
+  seed: null as number | null,
+  /** The seed of the run in progress. */
   runSeed: 0,
+  /** Set while playing a daily or weekly challenge (always from floor 1). */
+  challenge: null as Challenge | null,
 };
+
+/** Fresh per-run stats for a class: its base stats plus upgrade-only defaults. */
+export const baseStats = (cls: ClassId): PlayerStats => ({ ...CLASSES[cls], food: 100, drain: 1, split: 0, pierce: 0, blast: 48, bounces: 1 });
+
+/** The floor's one champion. Its pattern comes from the area; health from the depth curve. */
+export function makeChampion(depth: number, x: number, y: number): Enemy {
+  const hp = bossHealth(depth), pattern = bossPattern(depth);
+  const first = pattern === "brute" ? BOSS.brute.firstCharge : BOSS[pattern].firstCast;
+  return {
+    type: "boss", pattern, r: BOSS.radius, hp, maxHp: hp, speed: BOSS.speed, x, y, cd: 0, side: 1, dead: false,
+    ...(pattern === "brute" ? { chargeCd: first } : { castCd: first }),
+  };
+}
 
 /** Build a floor. Without `carry` this starts a fresh run with a new seed. */
 export function newFloor(carry?: Carry): World {
-  const depth = carry ? carry.depth : settings.startDepth;
-  if (!carry) settings.runSeed = (Math.random() * 2 ** 31) >>> 0;
+  const depth = carry ? carry.depth : settings.challenge ? 1 : settings.startDepth;
+  if (!carry) settings.runSeed = settings.challenge?.seed ?? settings.seed ?? (Math.random() * 2 ** 31) >>> 0;
   const map = buildFloor((settings.runSeed + depth * 7919) >>> 0, depth);
   const rows = map.length, cols = map[0].length;
   const key = (x: number, y: number) => y * cols + x;
@@ -37,7 +57,7 @@ export function newFloor(carry?: Carry): World {
   const grid: string[][] = [], gens: Spawner[] = [], pickups: Pickup[] = [], reapers: Vec[] = [];
   const levers: Lever[] = [], coffins: Coffin[] = [], traps: Trap[] = [], pools = new Set<number>();
   const conveyors = new Set<number>(), spores = new Set<number>(), hidden = new Set<number>();
-  let start: Vec = { x: 48, y: 48 }, exit: Vec | null = null;
+  let start: Vec = { x: 48, y: 48 }, exit: Vec | null = null, event: FloorEvent | null = null;
   for (let y = 0; y < rows; y++) {
     const row: string[] = [], src = (map[y] || "").padEnd(cols, ".");
     for (let x = 0; x < cols; x++) {
@@ -62,6 +82,7 @@ export function newFloor(carry?: Carry): World {
       else if ("FOK$".includes(c)) { pickups.push({ type: c as PickupType, x: cx, y: cy, alive: true }); c = "."; }
       else if (c === "X") { exit = { x: cx, y: cy }; c = "."; }
       else if (c === "R") { reapers.push({ x: cx, y: cy }); c = "."; }
+      else if (eventKindOf(c)) { event = { kind: eventKindOf(c)!, tx: x, ty: y, x: cx, y: cy, used: false }; c = "."; }
       row.push(c);
     }
     grid.push(row);
@@ -88,7 +109,7 @@ export function newFloor(carry?: Carry): World {
     p: {
       x: start.x, y: start.y, r: 11,
       hp: carry ? carry.hp : cls.hp, maxHp: cls.hp, cls,
-      st: carry ? carry.st : { ...cls, food: 100, drain: 1, split: 0, pierce: 0 },
+      st: carry ? carry.st : baseStats(settings.cls),
       face: { x: 1, y: 0 }, cd: 0, keys: 0,
       potions: carry ? carry.potions : 1, score: carry ? carry.score : 0,
       level: carry ? carry.level : 1, xp: carry ? carry.xp : 0, ups: carry ? carry.ups : {},
@@ -99,13 +120,13 @@ export function newFloor(carry?: Carry): World {
     gens, genAt: new Map(gens.map((g) => [key(g.tx, g.ty), g])),
     pickups, levers, coffins, coffinAt: new Map(coffins.map((k) => [key(k.tx, k.ty), k])),
     traps, pools, conveyors, spores, hidden, tentWall, tentFloor, exit,
-    shots: [], enemyShots: [], bombs: [], balloons: [], clouds: [], rocks: [], bones: [], pops: [], booms: [], opening: [],
+    shots: [], enemyShots: [], bombs: [], mines: [], balloons: [], clouds: [], rocks: [], bones: [], pops: [], booms: [], opening: [],
     cam: null, state: "ready",
     time: carry ? carry.time : 0, drain: 0, flash: 0,
     kills: carry ? carry.kills : 0, smashed: carry ? carry.smashed : 0, pending: carry ? carry.pending : 0,
     feedback: carry?.feedback ?? { tipQueue: [], tipTime: 0, food: 0, foodLost: 0, potions: 0, reapers: 0, gates: 0, keys: 0, bosses: 0 },
     said: {}, lockSay: 0, reaperTip: 0, rockT: 4, shelfT: 5, lightsT: 10, dark: false, flick: false,
-    bossFloor: depth % 5 === 0, bossDefeated: false,
+    bossFloor: depth % 5 === 0, bossDefeated: false, hurtBy: {}, event, curse: false,
   };
   if (S.bossFloor && exit) {
     const tx = Math.floor(exit.x / T), ty = Math.floor(exit.y / T);
@@ -124,11 +145,7 @@ export function newFloor(carry?: Carry): World {
       )) &&
       !pickups.some((k) => Math.floor(k.x / T) === x && Math.floor(k.y / T) === y),
     ) ?? [tx, ty];
-    const hp = mobHealth(90, depth);
-    S.enemies.push({
-      type: "boss", r: 17, hp, maxHp: hp, speed: 58, x: bx * T + T / 2, y: by * T + T / 2,
-      cd: 0, side: 1, dead: false, chargeCd: 2.2,
-    });
+    S.enemies.push(makeChampion(depth, bx * T + T / 2, by * T + T / 2));
   }
   return S;
 }

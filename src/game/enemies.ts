@@ -1,6 +1,6 @@
 import { BALLOONS, T } from "./constants";
 import { hurt } from "./actions";
-import { mobDamage, mobHealth } from "./difficulty";
+import { BOSS, mobDamage, mobHealth } from "./difficulty";
 import { say, sayOnce } from "./narrator";
 import { S } from "./state";
 import type { Enemy } from "./types";
@@ -67,27 +67,101 @@ function archer(e: Enemy, c: Ctx) {
   }
 }
 
+/** Champions: one shared contact hit and enrage phase, then a pattern-specific attack. */
 function boss(e: Enemy, c: Ctx) {
-  e.chargeCd = (e.chargeCd ?? 2) - c.dt;
+  if (!e.enraged && e.hp <= (e.maxHp ?? e.hp) * BOSS.enrageAt) {
+    e.enraged = true;
+    S.booms.push({ x: e.x, y: e.y, t: 0.35 });
+    sayOnce("enrage", "The champion is enraged. It attacks faster now.");
+  }
+  if (e.pattern === "warlock") warlock(e, c);
+  else if (e.pattern === "brood") brood(e, c);
+  else brute(e, c);
+  const d = Math.hypot(S.p.x - e.x, S.p.y - e.y);
+  if (d < e.r + S.p.r + 1 && e.cd <= 0) { hurt(mobDamage(BOSS.contact, S.depth), false, "boss"); e.cd = BOSS.contactCd; }
+}
+
+/** Telegraphed straight-line charge. */
+function brute(e: Enemy, c: Ctx) {
+  const k = BOSS.brute;
+  e.chargeCd = (e.chargeCd ?? k.firstCharge) - c.dt;
   if (e.chargeWind !== undefined) {
     e.chargeWind -= c.dt;
     e.wind = Math.max(0, e.chargeWind);
-    if (e.chargeWind <= 0) { e.chargeWind = undefined; e.chargeT = 0.55; }
+    if (e.chargeWind <= 0) { e.chargeWind = undefined; e.chargeT = k.dur; }
   } else if ((e.chargeT || 0) > 0) {
-    move(e, (e.chargeX || 0) * 220 * c.dt, 0);
-    move(e, 0, (e.chargeY || 0) * 220 * c.dt);
+    const v = (e.enraged ? k.enragedChargeSpeed : k.chargeSpeed) * c.dt;
+    move(e, (e.chargeX || 0) * v, 0);
+    move(e, 0, (e.chargeY || 0) * v);
     e.chargeT = (e.chargeT || 0) - c.dt;
-    if (e.chargeT <= 0) e.chargeCd = 3;
+    if (e.chargeT <= 0) e.chargeCd = e.enraged ? k.enragedChargeCd : k.chargeCd;
   } else if (e.chargeCd <= 0) {
-    e.chargeWind = 0.7;
+    e.chargeWind = k.wind;
     e.chargeX = c.ux;
     e.chargeY = c.uy;
     sayOnce("boss", "The champion winds up a charge. Get clear.");
   } else {
     chaseStep(e, { ...c, sp: c.sp * 0.8 });
   }
-  const d = Math.hypot(S.p.x - e.x, S.p.y - e.y);
-  if (d < e.r + S.p.r + 1 && e.cd <= 0) { hurt(mobDamage(12, S.depth)); e.cd = 0.75; }
+}
+
+/** Shared cast timer for ranged champions: count down, telegraph for `wind`, then fire `act`. */
+function cast(e: Enemy, c: Ctx, k: { castCd: number; enragedCastCd: number; wind: number; firstCast: number }, act: () => void) {
+  if (e.castWind !== undefined) {
+    e.castWind -= c.dt;
+    e.wind = Math.max(0, e.castWind);
+    if (e.castWind <= 0) { e.castWind = undefined; act(); e.castCd = e.enraged ? k.enragedCastCd : k.castCd; }
+    return true;
+  }
+  e.castCd = (e.castCd ?? k.firstCast) - c.dt;
+  if (e.castCd <= 0) e.castWind = k.wind;
+  return false;
+}
+
+/** Keeps four to seven tiles away and fires rings of bolts. Walls stop them, so cover works. */
+function warlock(e: Enemy, c: Ctx) {
+  const k = BOSS.warlock;
+  const casting = cast(e, c, k, () => {
+    const n = e.enraged ? k.enragedBolts : k.bolts, offset = Math.atan2(c.uy, c.ux) + (e.enraged ? Math.PI / n : 0);
+    for (let i = 0; i < n; i++) {
+      const a = offset + (i / n) * Math.PI * 2;
+      S.enemyShots.push({ x: e.x + Math.cos(a) * (e.r + 4), y: e.y + Math.sin(a) * (e.r + 4), vx: Math.cos(a) * k.boltSpeed, vy: Math.sin(a) * k.boltSpeed, life: k.boltLife, src: "champion bolt" });
+    }
+  });
+  if (e.castWind !== undefined) sayOnce("warlock", "The champion gathers a ring of bolts. Break line of sight.");
+  if (casting) return;
+  if (c.d > 7 * T) chaseStep(e, { ...c, sp: c.sp * 0.9 });
+  else if (c.d < 4 * T) { move(e, -c.ux * c.sp, 0); move(e, 0, -c.uy * c.sp); }
+  else { move(e, -c.uy * c.sp * e.side * 0.5, 0); if (!move(e, 0, c.ux * c.sp * e.side * 0.5)) e.side *= -1; }
+}
+
+/** Lumbers after the player and calls in capped biter broods. */
+function brood(e: Enemy, c: Ctx) {
+  const k = BOSS.brood;
+  const casting = cast(e, c, k, () => {
+    const live = S.enemies.filter((m) => !m.dead && m.minion).length;
+    const n = Math.min(e.enraged ? k.enragedBrood : k.brood, k.maxBrood - live);
+    for (let i = 0; i < n; i++) spawnMinion(e);
+  });
+  if (e.castWind !== undefined) sayOnce("brood", "The champion calls its brood. Thin them out.");
+  if (!casting) chaseStep(e, { ...c, sp: c.sp * 0.7 });
+}
+
+/** A biter on a free tile next to the champion, never on the player. */
+function spawnMinion(e: Enemy) {
+  if (S.enemies.length >= 130) return;
+  const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T), spots: [number, number][] = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const x = (tx + dx + 0.5) * T, y = (ty + dy + 0.5) * T;
+    if (blocked({ x, y, r: 6 }) || Math.hypot(x - S.p.x, y - S.p.y) < 1.5 * T) continue;
+    if (S.enemies.some((m) => !m.dead && Math.hypot(x - m.x, y - m.y) < 12)) continue;
+    spots.push([x, y]);
+  }
+  if (!spots.length) return;
+  const [x, y] = spots[(Math.random() * spots.length) | 0];
+  S.enemies.push({ type: "biter", r: 6, hp: mobHealth(1, S.depth), speed: 150, x, y, cd: 0.4, side: 1, dead: false, minion: true, mode: "chase", mt: 1.2 });
+  S.booms.push({ x, y, t: 0.2 });
 }
 
 const touching = (e: Enemy, c: Ctx) => c.d < e.r + S.p.r + 1;
@@ -109,7 +183,7 @@ function shieldbearer(e: Enemy, c: Ctx) {
   const turned = angle + Math.max(-2.4 * c.dt, Math.min(2.4 * c.dt, delta));
   e.face = { x: Math.cos(turned), y: Math.sin(turned) };
   chaseStep(e, { ...c, sp: c.sp * 0.85 });
-  if (touching(e, c) && e.cd <= 0) { hurt(mobDamage(7, S.depth)); e.cd = 0.8; }
+  if (touching(e, c) && e.cd <= 0) { hurt(mobDamage(7, S.depth), false, "shieldbearer"); e.cd = 0.8; }
 }
 
 function summoner(e: Enemy, c: Ctx) {
@@ -170,7 +244,7 @@ function reaper(e: Enemy, c: Ctx) {
   } else chaseStep(e, c);
   if (touching(e, c) && e.cd <= 0) {
     const damage = mobDamage(15, S.depth);
-    hurt(damage, true);
+    hurt(damage, true, "reaper");
     p.hurt = Math.min(1, p.hurt + 0.25);
     e.cd = 0.25;
     e.fed = (e.fed || 0) + damage;
@@ -213,7 +287,7 @@ function windUp(e: Enemy, c: Ctx) {
   const bs = c.sp * 0.8;
   if (!move(e, Math.cos(e.hd) * bs, 0)) e.hd = Math.PI - e.hd;
   if (!move(e, 0, Math.sin(e.hd) * bs)) e.hd = -e.hd;
-  if (touching(e, c) && e.cd <= 0) { hurt(mobDamage(3, S.depth)); e.cd = 0.3; e.hd += Math.PI; }
+  if (touching(e, c) && e.cd <= 0) { hurt(mobDamage(3, S.depth), false, "biter"); e.cd = 0.3; e.hd += Math.PI; }
   sayOnce("windup", "Wind-up toys. They march straight and bounce.");
 }
 
@@ -252,7 +326,7 @@ function wanderChase(e: Enemy, c: Ctx) {
   if (!okx || !oky) hd += Math.PI * (0.5 + Math.random());
   e.hd = hd;
   if (!e.under && touching(e, c) && e.cd <= 0) {
-    hurt(mobDamage(3, S.depth)); e.cd = 0.3;
+    hurt(mobDamage(3, S.depth), false, "biter"); e.cd = 0.3;
     if (Math.random() < 0.35) { e.mode = "scatter"; e.mt = 0.5 + Math.random() * 0.5; e.hd = Math.atan2(-dy, -dx) + (Math.random() - 0.5) * 1.2; }
   }
 }

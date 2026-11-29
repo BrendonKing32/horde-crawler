@@ -45,7 +45,7 @@ canvas{display:block;width:100%;height:100%}
 .b-fire{width:84px;height:84px;background:rgba(242,165,65,.18);border-color:var(--torch)!important}
 .b-fire.down{background:rgba(242,165,65,.45)}
 .b-pot{width:60px;height:60px;background:rgba(90,169,255,.15);border-color:var(--mana)!important}
-.b-ability{width:60px;height:60px;background:rgba(98,210,194,.15);border-color:var(--ranger)!important;font-size:12px!important}
+.b-ability{width:60px;height:60px;background:rgba(98,210,194,.15);border-color:var(--ab,var(--ranger))!important;font-size:12px!important}
 .b-ability.cooldown{opacity:.45}
 .joyhint{position:absolute;left:14px;bottom:14px;color:var(--dim);font-size:11px;display:none;pointer-events:none}
 .keyhint{color:var(--dim);font-size:11px}
@@ -73,7 +73,21 @@ kbd{font-family:var(--mono);border:1px solid var(--edge);border-bottom-width:2px
 .row{display:flex;flex-wrap:wrap;gap:10px}
 .go.alt{background:transparent;color:var(--ink);border:1px solid var(--edge)}
 .ups{display:grid;gap:8px}
+.up small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
+.up .delta{color:var(--life)}
+.up.rare{border-style:dashed}
+.res .wide{grid-column:1/-1}.res .wide b{font-size:16px}
 .areas{display:grid;gap:6px}
+.runopts{display:grid;gap:6px}
+.seedrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seedrow input{flex:1 1 120px;min-width:0;font-family:var(--mono);font-size:13px;padding:6px 8px;border-radius:4px;border:1px solid var(--edge);background:var(--stone-2);color:var(--ink)}
+.seedrow input:disabled{opacity:.5}
+.seedrow input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hint{font-size:11px;color:var(--dim)}
+.board ol{margin:4px 0 0;padding-left:22px;display:grid;gap:2px;font-size:12px;font-variant-numeric:tabular-nums}
+.board li.empty{list-style:none;margin-left:-22px;color:var(--dim)}
+.seedline{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seedline b{font-variant-numeric:tabular-nums}
 .preferences{display:grid;gap:8px;margin:0;padding:10px;border:1px solid var(--edge);border-radius:6px;font-size:12px}
 .preferences label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .preferences label span{color:var(--dim)}
