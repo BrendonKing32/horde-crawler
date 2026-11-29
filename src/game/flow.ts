@@ -31,7 +31,8 @@ export function startRun() {
   settings.challenge = runKind ? challengeFor(runKind) : null;
   settings.seed = parseSeed($<HTMLInputElement>("seedIn").value);
   newFloor();
-  writeLastSeed(safeStore(), settings.runSeed);
+  // challenge seeds stay out of "Replay last": that button is for free runs
+  if (!settings.challenge) writeLastSeed(safeStore(), settings.runSeed);
   showSeed();
   S.state = "play";
   $("ovStart").hidden = true;

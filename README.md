@@ -27,7 +27,7 @@ The start screen has a **Testing: start in** row to jump straight to any area.
 
 ### Seeds and challenges
 
-Every run has a seed, shown on the pause and run-end screens with a **Copy link** button. The same seed always builds the same floors. Type a seed (a number, or any text) on the start screen, click **Replay last**, or open a link with `?seed=1234` to replay one.
+Every run has a seed, shown on the pause and run-end screens with a **Copy link** button. The same seed always builds the same floors. Type a seed (a number, or any text) on the start screen, click **Replay last** (your last free run; challenge seeds aren't offered there), or open a link with `?seed=1234` to replay one.
 
 **Daily** and **Weekly challenge** runs use a seed derived from the UTC date, so everyone gets the same floors, and always start on floor 1. Finished challenge runs go on a local top-10 board per day or week, ranked by score, then depth, then time, then whoever finished first. Runs that are abandoned before they end are not recorded.
 
