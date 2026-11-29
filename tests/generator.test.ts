@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AREA, GATES, LEVERS, areaOf, buildFloor, type FloorMap } from "../src/gen/generator";
+import { AREA, GATES, GENERAL, LEVERS, LIFE_DOOR, areaOf, buildFloor, lifeDoorNeed, type FloorMap } from "../src/gen/generator";
 import { archive, caverns, catacombs, crypt, fairgrounds, foundry, hollow, makeKit, observatory, plagueWard } from "../src/gen/layouts";
 import { makeRand } from "../src/gen/rng";
 
@@ -20,7 +20,7 @@ function reachableIgnoringObjects(m: string[], openGates: string, reveal: boolea
     const [x, y] = queue[i];
     for (const [dx, dy] of N4) {
       const nx = x + dx, ny = y + dy, c = m[ny]?.[nx], key = ny * width + nx;
-      if (!c || c === "#" || c === "D" || (c === "H" && !reveal) || (GATES.includes(c) && !openGates.includes(c)) || seen.has(key)) continue;
+      if (!c || c === "#" || c === "D" || c === LIFE_DOOR || (c === "H" && !reveal) || (GATES.includes(c) && !openGates.includes(c)) || seen.has(key)) continue;
       seen.add(key); queue.push([nx, ny]);
     }
   }
@@ -28,16 +28,17 @@ function reachableIgnoringObjects(m: string[], openGates: string, reveal: boolea
 }
 
 /**
- * Play the floor greedily: pull every reachable lever, spend keys on reachable doorways,
- * repeat until the exit is reachable or nothing changes. Records rule violations on the way.
+ * Play the floor greedily: pull every reachable lever, spend keys on reachable doorways, slay reachable
+ * Generals (the life-force door opens once all of them can be reached), repeat until the exit is
+ * reachable or nothing changes. Records rule violations on the way.
  */
-function playThrough(m: FloorMap) {
+function playThrough(m: FloorMap, depth: number) {
   const W = m[0].length;
   const [P] = find(m, "P"), [X] = find(m, "X");
   const problems: string[] = [];
   const opened = new Set<number>(); // door tiles opened with a key
   const usedKeys = new Set<string>();
-  let gatesOpen = "";
+  let gatesOpen = "", lifeOpen = !find(m, LIFE_DOOR).length;
 
   const reach = () => {
     const seen = new Set([P[1] * W + P[0]]), q: Pt[] = [P];
@@ -48,6 +49,7 @@ function playThrough(m: FloorMap) {
         if (seen.has(k) || SOLID.includes(c)) continue;
         if (c === "D" && !opened.has(k)) continue;
         if (GATES.includes(c) && !gatesOpen.includes(c)) continue;
+        if (c === LIFE_DOOR && !lifeOpen) continue;
         seen.add(k); q.push([X2, Y2]);
       }
     }
@@ -68,6 +70,7 @@ function playThrough(m: FloorMap) {
       }
     }
     if (progress) continue;
+    if (!lifeOpen && find(m, GENERAL).filter((n) => has(r, n)).length >= lifeDoorNeed(depth)) { lifeOpen = true; continue; }
     const key = find(m, "K").find((k) => has(r, k) && !usedKeys.has(k.join()));
     const door = find(m, "D").find(([x, y]) => !opened.has(y * W + x) && N4.some(([dx, dy]) => r.has((y + dy) * W + x + dx)));
     if (key && door) {
@@ -136,7 +139,11 @@ describe("floor generator", () => {
         expect(find(m, "X")).toHaveLength(1);
         // every gate on the floor has exactly one matching lever
         for (let i = 0; i < 3; i++) if (find(m, GATES[i]).length) expect(find(m, LEVERS[i])).toHaveLength(1);
-        const { problems, gates } = playThrough(m);
+        const { problems, gates } = playThrough(m, depth);
+        // a life-force door comes with exactly its quota of Generals, only on eligible floors
+        const lifeDoor = find(m, LIFE_DOOR).length > 0;
+        if (!lifeDoorNeed(depth)) expect(lifeDoor).toBe(false);
+        expect(find(m, GENERAL)).toHaveLength(lifeDoor ? lifeDoorNeed(depth) : 0);
         expect(problems, `seed ${s * 7919 + depth}\n${m.join("\n")}`).toEqual([]);
         expect(gates).toBeGreaterThanOrEqual(1);
         // area features only appear in their area
@@ -160,6 +167,31 @@ describe("floor generator", () => {
       }
     }, 30_000);
   }
+
+  it("puts life-force doors on a good share of eligible floors, always cutting off the exit", () => {
+    let eligible = 0, doors = 0;
+    for (let depth = 3; depth <= 50; depth++) for (let s = 0; s < 6; s++) {
+      if (!lifeDoorNeed(depth)) continue;
+      eligible++;
+      const m = buildFloor(s * 7919 + depth, depth);
+      if (!find(m, LIFE_DOOR).length) continue;
+      doors++;
+      // with every gate, vault and hidden passage open, the exit still sits behind the door
+      const [P] = find(m, "P"), [X] = find(m, "X"), seen = new Set([P.join()]), q: Pt[] = [P];
+      for (let i = 0; i < q.length; i++) for (const [dx, dy] of N4) {
+        const x = q[i][0] + dx, y = q[i][1] + dy, c = m[y]?.[x];
+        if (!c || "#tQW".includes(c) || seen.has(`${x},${y}`)) continue;
+        seen.add(`${x},${y}`); q.push([x, y]);
+      }
+      expect(seen.has(X.join()), `seed ${s * 7919 + depth}`).toBe(false);
+    }
+    expect(doors / eligible).toBeGreaterThan(0.3);
+    expect(doors / eligible).toBeLessThan(0.7);
+  }, 30_000);
+
+  it("ramps the Generals a life-force door needs with depth", () => {
+    expect([1, 2, 3, 5, 11, 12, 20, 24, 25, 26, 49, 50].map(lifeDoorNeed)).toEqual([0, 0, 1, 0, 1, 2, 0, 2, 0, 3, 3, 0]);
+  });
 
   it("gives every reaper a potion it can reach first", () => {
     for (let s = 0; s < 40; s++) {

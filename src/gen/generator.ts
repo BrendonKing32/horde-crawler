@@ -6,12 +6,15 @@
  *   R  reaper          F  food            O  potion           $  treasure
  *   a b c  gates       x y z  their levers (gate "a" opens with lever "x", etc.)
  *   S  coffin  ^  spike trap  ~  bile  V  conveyor  M  press  U  spores  H  hidden passage  Q  quicksand
+ *   W  life-force door  N  General (opens the life-force door once enough are slain)
  *   & + %  optional floor events (shrine, supply cache, cursed idol), overlaid afterwards by events.ts
  *
  * Guarantees (enforced here, verified by tests/generator.test.ts):
  * - the exit sits in a locked vault whose key is reachable without passing that vault
  * - every gate's lever is in the region before that gate
  * - every region has food; every reaper has a potion at or before its own region
+ * - a life-force door cuts off the exit; `lifeDoorNeed(depth)` Generals wait in the door's own region,
+ *   reachable without passing it
  */
 import { placeEvent } from "./events";
 import { makeRand } from "./rng";
@@ -19,6 +22,13 @@ import { H, W, archive, caverns, catacombs, crypt, fairgrounds, foundry, hollow,
 
 export const GATES = "abc";
 export const LEVERS = "xyz";
+export const LIFE_DOOR = "W";
+export const GENERAL = "N";
+
+/** Share of eligible floors (floor 3 on, not boss floors) that get a life-force door. */
+export const LIFE_DOOR_CHANCE = 0.65;
+/** Generals to slay before a floor's life-force door opens; 0 where a floor can't have one. */
+export const lifeDoorNeed = (depth: number) => depth < 3 || depth % 5 === 0 ? 0 : depth < 12 ? 1 : depth < 25 ? 2 : 3;
 
 /** Area ids, in the order they appear every five floors. */
 export const AREA = { CRYPT: 0, CAVERNS: 1, CATACOMBS: 2, PLAGUE: 3, CARNIVAL: 4, ARCHIVE: 5, FOUNDRY: 6, HOLLOW: 7, OBSERVATORY: 8, DESERT: 9 } as const;
@@ -61,7 +71,7 @@ export function generate(seed: number, depth: number, area: AreaId = AREA.CRYPT)
   // Keep the compact walkability mask in sync as vaults and gates are tested.
   const topology = new Uint8Array(W * H);
   const tileMask = (c: string) => {
-    if (c === "#" || c === "t" || c === "D" || c === "=") return 1;
+    if (c === "#" || c === "t" || c === "D" || c === "=" || c === LIFE_DOOR) return 1;
     const gate = GATES.indexOf(c);
     return gate < 0 ? 0 : 2 << gate;
   };
@@ -276,6 +286,41 @@ export function generate(seed: number, depth: number, area: AreaId = AREA.CRYPT)
       if (++placed === scaledCount(4)) break;
     }
     if (!placed) return null;
+  }
+
+  // Life-force door: drawn last so every floor without one keeps its layout for the seed.
+  const need = lifeDoorNeed(depth);
+  if (need && rand.next() < LIFE_DOOR_CHANCE) {
+    const valid: { t: Pt[]; k: number; score: number }[] = [];
+    // a key opens the treasure vault, so the door must hold with that vault open too
+    extra?.doors!.forEach(([x, y]) => setTile(x, y, "."));
+    for (const t of cuts.values()) {
+      // on clear floor inside one region; the Generals then wait in that region, before the door
+      const k = region(t[0][0], t[0][1]);
+      if (k > letters.length || t.some(([x, y]) => g[y][x] !== "." || region(x, y) !== k)) continue;
+      t.forEach(([x, y]) => setTile(x, y, LIFE_DOOR));
+      if (!atExit(reach(letters, exitMask))) {
+        const d = reach(letters.slice(0, k));
+        const pre = open.filter((r) => r !== start && d[r.cy * W + r.cx] >= 0 && region(r.cx, r.cy) === k).length;
+        if (pre >= 1) valid.push({ t, k, score: pre });
+      }
+      t.forEach(([x, y]) => setTile(x, y, "."));
+    }
+    extra?.doors!.forEach(([x, y]) => setTile(x, y, "D"));
+    if (valid.length) {
+      const best = Math.max(...valid.map((v) => v.score));
+      const { t: door, k } = rand.pick(valid.filter((v) => v.score >= best - 1));
+      door.forEach(([x, y]) => setTile(x, y, LIFE_DOOR));
+      const before = reach(letters.slice(0, k));
+      // Generals guard the stretch before the door, away from the start and each other
+      const guard = open.filter((r) => r !== start && before[r.cy * W + r.cx] >= 0 && region(r.cx, r.cy) === k);
+      const placed: Pt[] = [];
+      const ok: Test = (x, y) => before[y * W + x] >= 0 && region(x, y) === k && D[y * W + x] >= 8 && far2(x, y, 9) &&
+        placed.every(([px, py]) => Math.hypot(px - x, py - y) >= 4) &&
+        [-1, 0, 1].every((dy) => [-1, 0, 1].every((dx) => g[y + dy][x + dx] === "."));
+      for (let t = 0; guard.length && t < need * 40 && placed.length < need; t++) { const p = put(GENERAL, rand.pick(guard), 1, ok); if (p) placed.push(p); }
+      if (placed.length < need) [...door, ...placed].forEach(([x, y]) => setTile(x, y, "."));
+    }
   }
 
   // Keep the validated movement topology, but make desert barriers transparent to shots.

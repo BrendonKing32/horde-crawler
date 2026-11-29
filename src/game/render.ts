@@ -1,5 +1,6 @@
-import { GATES } from "../gen/generator";
+import { GATES, LIFE_DOOR } from "../gen/generator";
 import { BULBS, C, DISPLAY_FONT, PAIR, T, hash, reducedFlashing, reducedMotion } from "./constants";
+import { GENERAL } from "./difficulty";
 import { gameSettings } from "./settings";
 import { MINE_RADIUS } from "./abilities";
 import { inView } from "./actions";
@@ -9,7 +10,7 @@ import { highTide, inAstralBeam } from "./area-mechanics";
 import { TRAILS } from "./meta";
 import { S, settings } from "./state";
 import type { Enemy, Player } from "./types";
-import { gridVersion } from "./world";
+import { generalsLeft, gridVersion } from "./world";
 
 let cv: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
@@ -17,6 +18,7 @@ let mapCtx: CanvasRenderingContext2D | undefined;
 /** The minimap's tile layer, redrawn only when the layout changes (see gridVersion). */
 let mapTiles: HTMLCanvasElement | undefined, mapVersion = "";
 const mapGates = new Map<number, { x: number; y: number }>(), mapDoors: { x: number; y: number }[] = [];
+let mapLife: { x: number; y: number } | null = null;
 let dpr = 1, cw = 1, ch = 1, zoom = 1;
 let reduce = false;
 /** No flicker or blinking: blinking warnings are drawn steady instead. */
@@ -94,11 +96,12 @@ function drawMinimap() {
     mapTiles.width = S.cols * scale; mapTiles.height = S.rows * scale;
     const t = mapTiles.getContext("2d")!;
     t.fillStyle = C.void; t.fillRect(0, 0, mapTiles.width, mapTiles.height);
-    mapGates.clear(); mapDoors.length = 0;
+    mapGates.clear(); mapDoors.length = 0; mapLife = null;
     for (let y = 0; y < S.rows; y++) for (let x = 0; x < S.cols; x++) {
       const tile = S.grid[y][x], id = GATES.indexOf(tile);
       if ("#tHQ".includes(tile)) continue;
-      t.fillStyle = id >= 0 ? PAIR[id] : tile === "D" ? C.gold : C.wallHi;
+      t.fillStyle = id >= 0 ? PAIR[id] : tile === "D" ? C.gold : tile === LIFE_DOOR ? C.life : C.wallHi;
+      if (tile === LIFE_DOOR) mapLife ??= { x, y };
       t.fillRect(x * scale, y * scale, scale, scale);
       if (id >= 0 && !mapGates.has(id)) mapGates.set(id, { x, y });
       if (tile === "D" && !mapDoors.some((d) => Math.abs(d.x - x) <= 1 && Math.abs(d.y - y) <= 1)) mapDoors.push({ x, y });
@@ -115,10 +118,12 @@ function drawMinimap() {
   };
   for (const [id, pos] of gates) mark((pos.x + 0.5) * scale, (pos.y + 0.5) * scale, `G${id + 1}`, PAIR[id]);
   for (const d of doors) mark((d.x + 0.5) * scale, (d.y + 0.5) * scale, "D", C.gold);
+  if (mapLife) mark((mapLife.x + 0.5) * scale, (mapLife.y + 0.5) * scale, "LF", C.life);
   for (const l of S.levers) if (!l.on) mark(l.x / T * scale, l.y / T * scale, `L${l.id + 1}`, PAIR[l.id]);
   for (const p of S.pickups) if (p.alive && p.type === "K") mark(p.x / T * scale, p.y / T * scale, "K", C.gold);
   if (S.exit) mark(S.exit.x / T * scale, S.exit.y / T * scale, "X", C.torch);
   for (const e of S.enemies) if (e.type === "boss" && !e.dead) mark(e.x / T * scale, e.y / T * scale, "B", C.blood);
+  for (const e of S.enemies) if (e.type === "general" && !e.dead) mark(e.x / T * scale, e.y / T * scale, "!", C.blood);
   mark(S.p.x / T * scale, S.p.y / T * scale, "@", C.ink);
 }
 
@@ -270,6 +275,8 @@ function drawFloor(x: number, y: number, c: string, now: number) {
     ctx.fillStyle = C.gold;
     for (let i = 0; i < 4; i++) ctx.fillRect(px + 5 + i * 7, py + 3, 3, T - 6);
     ctx.fillRect(px + 3, py + T / 2 - 2, T - 6, 4);
+  } else if (c === LIFE_DOOR) {
+    drawLifeDoor(px, py, now);
   } else if (GATES.includes(c)) {
     const id = GATES.indexOf(c);
     drawGate(px, py, PAIR[id], 1);
@@ -283,6 +290,20 @@ function drawAstralBeam() {
   const x = S.mw / 2, y = S.mh / 2, angle = S.time * 0.35;
   ctx.strokeStyle = "rgba(190,180,255,.22)"; ctx.lineWidth = T * 1.5;
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(angle) * Math.hypot(S.mw, S.mh), y + Math.sin(angle) * Math.hypot(S.mw, S.mh)); ctx.stroke();
+}
+
+/** Life-force seal: a pulsing green membrane with the Generals still to slay. */
+function drawLifeDoor(px: number, py: number, now: number) {
+  const pulse = reduce ? 0.5 : 0.5 + Math.sin(now * 3 + px * 0.05 + py * 0.05) * 0.5;
+  ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(px, py, T, T);
+  ctx.fillStyle = `rgba(127,209,139,${0.25 + pulse * 0.25})`; ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
+  ctx.strokeStyle = C.life; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) { const yy = py + 8 + i * 8; ctx.moveTo(px + 3, yy); ctx.quadraticCurveTo(px + T / 2, yy + (i % 2 ? -4 : 4), px + T - 3, yy); }
+  ctx.stroke();
+  ctx.strokeRect(px + 1, py + 1, T - 2, T - 2);
+  ctx.fillStyle = C.ink; ctx.font = `700 12px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+  ctx.fillText(String(generalsLeft()), px + T / 2, py + T / 2 + 4);
 }
 
 /** Gate bars; k < 1 while sliding open. */
@@ -430,6 +451,7 @@ function drawEnemies(now: number) {
     }
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
     if (e.type === "boss") drawBoss(e, now);
+    else if (e.type === "general") drawGeneral(e, dx / d, dy / d, now);
     else if (e.type === "reaper") drawReaper(e, dx / d, now);
     else if (e.type === "biter" && e.under) {
       const j = reduce ? 0 : Math.sin(now * 20 + e.x) * 2;
@@ -536,6 +558,32 @@ function drawBoss(e: Enemy, now: number) {
   if (e.enraged) { ctx.fillStyle = C.blood; ctx.font = `700 9px ${DISPLAY_FONT}`; ctx.textAlign = "center"; ctx.fillText("ENRAGED", e.x, e.y - 33); }
   ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(e.x - 20, e.y - 29, 40, 4);
   ctx.fillStyle = C.blood; ctx.fillRect(e.x - 20, e.y - 29, 40 * Math.max(0, e.hp) / (e.maxHp || e.hp), 4);
+}
+
+/** A heavy armoured guard: crested helm, shoulder plates, health bar, and a slam ring while winding up. */
+function drawGeneral(e: Enemy, ux: number, uy: number, now: number) {
+  const wind = e.slamWind ?? 0;
+  if (wind > 0) {
+    const k = 1 - wind / GENERAL.slam.wind, r = GENERAL.slam.radius * T;
+    ctx.fillStyle = `rgba(214,67,91,${0.1 + k * 0.2})`; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(214,67,91,${0.5 + k * 0.4})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.font = `700 10px ${DISPLAY_FONT}`; ctx.textAlign = "center"; ctx.fillText("SLAM!", e.x, e.y - 36);
+  }
+  const bob = reduce || !e.awake ? 0 : Math.sin(now * 6 + e.x) * 1;
+  ctx.fillStyle = "rgba(127,209,139,.12)"; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 7, 0, 7); ctx.fill();
+  ctx.fillStyle = "#3a2a1c"; // shoulder plates
+  ctx.beginPath(); ctx.arc(e.x - uy * 12, e.y + ux * 12 + bob, 7, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(e.x + uy * 12, e.y - ux * 12 + bob, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : "#7a2333";
+  ctx.beginPath(); ctx.arc(e.x, e.y + bob, e.r, 0, 7); ctx.fill();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = C.gold; // crest
+  ctx.beginPath(); ctx.moveTo(e.x - 6, e.y - 10 + bob); ctx.lineTo(e.x, e.y - e.r - 9 + bob); ctx.lineTo(e.x + 6, e.y - 10 + bob); ctx.fill();
+  ctx.fillStyle = "#1a0e10"; ctx.fillRect(e.x - 8 + ux * 3, e.y - 3 + uy * 3 + bob, 16, 4); // visor
+  ctx.fillStyle = e.awake ? C.life : C.dim;
+  ctx.fillRect(e.x - 6 + ux * 3, e.y - 2 + uy * 3 + bob, 3, 2); ctx.fillRect(e.x + 3 + ux * 3, e.y - 2 + uy * 3 + bob, 3, 2);
+  ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(e.x - 18, e.y - 30, 36, 4);
+  ctx.fillStyle = C.life; ctx.fillRect(e.x - 18, e.y - 30, 36 * Math.max(0, e.hp) / (e.maxHp || e.hp), 4);
 }
 
 function drawBiter(e: Enemy, ux: number, uy: number, now: number) {
@@ -659,7 +707,7 @@ function drawScreenOverlays(camX: number, camY: number, now: number) {
     const ex = (e.x - camX) * zoom, ey = (e.y - camY) * zoom;
     if (ex < -10 || ey < -10 || ex > cw + 10 || ey > ch + 10) continue;
     ctx.fillStyle = e.type === "reaper" ? "#f4f0ff" : e.type === "biter" ? "#d9f27a"
-      : e.type === "shieldbearer" ? "#c4d2e6" : e.type === "summoner" ? "#f0c5ff" : "#ff5a6e";
+      : e.type === "shieldbearer" ? "#c4d2e6" : e.type === "summoner" ? "#f0c5ff" : e.type === "general" ? "#9df0a8" : "#ff5a6e";
     ctx.fillRect(ex - 4 * zoom, ey - 3 * zoom, 2.5 * zoom, 2.5 * zoom); ctx.fillRect(ex + 1.5 * zoom, ey - 3 * zoom, 2.5 * zoom, 2.5 * zoom);
   }
   if (p.hurt > 0.02) {

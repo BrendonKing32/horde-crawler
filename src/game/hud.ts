@@ -1,10 +1,10 @@
-import { GATES } from "../gen/generator";
+import { GATES, LIFE_DOOR } from "../gen/generator";
 import { ABILITIES, HP_CRIT, HP_LOW, T } from "./constants";
 import { $, fmtTime } from "./dom";
 import { xpNeed } from "./progression";
 import { S } from "./state";
 import type { World } from "./types";
-import { gridVersion } from "./world";
+import { generalsLeft, gridVersion } from "./world";
 
 const ids = ["lv", "xpb", "fl", "hpv", "hpb", "hpWarning", "sc", "ky", "pt", "gn", "tm", "ab", "objective", "gateStatus", "championStatus"] as const;
 type HudId = (typeof ids)[number];
@@ -22,8 +22,11 @@ const width = (k: HudId, pct: number, digits: number) => {
 /** Destructible obstacles can be cleared; doors and gates require their own objectives. */
 export function objectiveState(s: World) {
   const gateClosed = GATES.split("").map((gate) => s.grid.some((row) => row.includes(gate)));
-  const gates = s.levers.slice().sort((a, b) => a.id - b.id)
-    .map((l) => `Gate ${l.id + 1}: ${gateClosed[l.id] ? "locked" : "open"}`).join(" · ") || "No gates";
+  const lifeSealed = s.grid.some((row) => row.includes(LIFE_DOOR));
+  const gateList = s.levers.slice().sort((a, b) => a.id - b.id)
+    .map((l) => `Gate ${l.id + 1}: ${gateClosed[l.id] ? "locked" : "open"}`);
+  if (s.lifeNeed) gateList.push(`Life-force door: ${lifeSealed ? `sealed, ${Math.min(s.generalKills, s.lifeNeed)}/${s.lifeNeed} Generals` : "open"}`);
+  const gates = gateList.join(" · ") || "No gates";
   const champion = s.bossFloor ? `Champion: ${s.bossDefeated ? "defeated" : "alive"}` : "";
   if (!s.exit) return { objective: "No active objective", gates, champion };
 
@@ -33,7 +36,7 @@ export function objectiveState(s: World) {
     const start = startY * s.cols + startX;
     seen[start] = 1; queue.push(start);
   }
-  let doorReachable = false;
+  let doorReachable = false, lifeReachable = false;
   for (let i = 0; i < queue.length; i++) {
     const x = queue[i] % s.cols, y = Math.floor(queue[i] / s.cols);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -41,6 +44,7 @@ export function objectiveState(s: World) {
       if (nx < 0 || nx >= s.cols || ny < 0 || ny >= s.rows) continue;
       const tile = s.grid[ny][nx], key = ny * s.cols + nx;
       if (tile === "D") { doorReachable = true; continue; }
+      if (tile === LIFE_DOOR) { lifeReachable = true; continue; }
       if (seen[key] || "#tHQ".includes(tile) || GATES.includes(tile)) continue;
       seen[key] = 1; queue.push(key);
     }
@@ -54,6 +58,7 @@ export function objectiveState(s: World) {
     if (lever) objective = `Activate lever ${lever.id + 1} to open gate ${lever.id + 1}`;
     else if (s.p.keys > 0 && doorReachable) objective = "Unlock a vault door";
     else if (key) objective = "Find a key";
+    else if (lifeReachable && generalsLeft() > 0) objective = `Slay ${generalsLeft() === 1 ? "a General" : `${generalsLeft()} Generals`} to open the life-force door`;
     else objective = "No reachable objective";
   }
   return { objective, gates, champion };

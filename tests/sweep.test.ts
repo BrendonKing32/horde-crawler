@@ -33,7 +33,7 @@ const PATHS: Record<string, string[]> = {
 };
 
 const full = !!process.env.SWEEP;
-const SOURCES = ["drain", "grunt", "biter", "shieldbearer", "reaper", "boss", "champion bolt", "arrow", "bomb", "balloon", "bile", "poison", "rock", "spikes", "press"];
+const SOURCES = ["drain", "grunt", "biter", "shieldbearer", "general", "reaper", "boss", "champion bolt", "arrow", "bomb", "balloon", "bile", "poison", "rock", "spikes", "press"];
 
 function matrix(seeds: number[], depths: number[], paths: string[]): SimSpec[] {
   const out: SimSpec[] = [];

@@ -3,7 +3,7 @@ import { GATES } from "../src/gen/generator";
 import { T } from "../src/game/constants";
 import { objectiveState } from "../src/game/hud";
 import { S, newFloor, settings } from "../src/game/state";
-import { openDoor } from "../src/game/world";
+import { openDoor, openLifeDoor } from "../src/game/world";
 
 /**
  * Follow the HUD objective on real generated floors, doing exactly what it says each time, and check it
@@ -24,6 +24,11 @@ function walk(depth: number, seed: number): string[] {
       const l = S.levers.find((x) => x.id === Number(lever[1]) - 1)!;
       goTo(l.x, l.y); l.on = true;
       for (const row of S.grid) for (let x = 0; x < row.length; x++) if (row[x] === GATES[l.id]) row[x] = ".";
+    } else if (/^Slay .* to open the life-force door$/.test(objective)) {
+      // stand where the HUD says the door is reachable from, then slay the Generals
+      for (const e of S.enemies) if (e.type === "general") e.dead = true;
+      S.generalKills = S.lifeNeed;
+      expect(openLifeDoor()).toBe(true);
     } else if (objective === "Find a key") {
       // the nearest reachable key: objectiveState picks the first; any reachable one is fine
       const k = S.pickups.find((x) => x.alive && x.type === "K")!;
@@ -35,7 +40,7 @@ function walk(depth: number, seed: number): string[] {
         // only a door next to a tile the player can stand on counts
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const c = S.grid[y + dy]?.[x + dx];
-          if (c && !"#tHQD".includes(c) && !GATES.includes(c)) {
+          if (c && !"#tHQDW".includes(c) && !GATES.includes(c)) {
             const before = { x: p.x, y: p.y };
             goTo((x + dx + 0.5) * T, (y + dy + 0.5) * T);
             if (objectiveState(S).objective === "Unlock a vault door") { p.keys--; openDoor(x, y); done = true; break; }

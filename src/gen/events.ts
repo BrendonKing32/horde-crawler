@@ -21,8 +21,8 @@ export const eventKindOf = (c: string): EventKind | undefined => EVENT_KINDS.fin
 export const EVENT_CHANCE = 0.6;
 /** Minimum walking distance from the start, in tiles. */
 export const EVENT_MIN_DIST = 10;
-/** Tiles that block walking for reachability; doors, gates and hidden passages are treated as closed. */
-const BLOCKS = "#tGLSHQDabc=";
+/** Tiles that block walking for reachability; doors, gates, life-force doors and hidden passages are treated as closed. */
+const BLOCKS = "#tGLSHQDabc=W";
 
 /** Walking distance from the start with every door, gate and hidden passage closed. */
 function distances(m: string[]): Int32Array {

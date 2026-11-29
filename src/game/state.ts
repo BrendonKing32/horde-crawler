@@ -1,7 +1,7 @@
 import { eventKindOf } from "../gen/events";
-import { AREA, LEVERS, areaOf, buildFloor } from "../gen/generator";
+import { AREA, GENERAL as GENERAL_TILE, LEVERS, LIFE_DOOR, areaOf, buildFloor, lifeDoorNeed } from "../gen/generator";
 import { AREAS, CLASSES, T, type ClassId } from "./constants";
-import { BOSS, bossHealth, bossPattern } from "./difficulty";
+import { BOSS, GENERAL, bossHealth, bossPattern, generalHealth } from "./difficulty";
 import type { Challenge } from "./challenge";
 import { HUNGER_DRAIN, type ModifierId, type TrailId } from "./meta";
 import type { Carry, Coffin, Enemy, FloorEvent, Lever, Pickup, PickupType, PlayerStats, Spawner, Trap, Vec, World } from "./types";
@@ -53,6 +53,12 @@ export function makeChampion(depth: number, x: number, y: number): Enemy {
   };
 }
 
+/** A General: one per placed tile, asleep until the player comes within its aggro range. */
+export function makeGeneral(depth: number, x: number, y: number): Enemy {
+  const hp = generalHealth(depth);
+  return { type: "general", r: GENERAL.radius, hp, maxHp: hp, speed: GENERAL.speed, x, y, cd: 0, side: 1, dead: false, awake: false, slamCd: GENERAL.slam.firstCd };
+}
+
 /** Build a floor. Without `carry` this starts a fresh run with a new seed. */
 export function newFloor(carry?: Carry): World {
   const depth = carry ? carry.depth : settings.challenge ? 1 : settings.startDepth;
@@ -66,7 +72,8 @@ export function newFloor(carry?: Carry): World {
     for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++)
       (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h ? tentWall : tentFloor).add(key(x, y));
 
-  const grid: string[][] = [], gens: Spawner[] = [], pickups: Pickup[] = [], reapers: Vec[] = [];
+  const grid: string[][] = [], gens: Spawner[] = [], pickups: Pickup[] = [], reapers: Vec[] = [], generals: Vec[] = [];
+  let lifeDoor = false;
   const levers: Lever[] = [], coffins: Coffin[] = [], traps: Trap[] = [], pools = new Set<number>();
   const conveyors = new Set<number>(), spores = new Set<number>(), hidden = new Set<number>();
   let start: Vec = { x: 48, y: 48 }, exit: Vec | null = null, event: FloorEvent | null = null;
@@ -94,6 +101,8 @@ export function newFloor(carry?: Carry): World {
       else if ("FOK$".includes(c)) { pickups.push({ type: c as PickupType, x: cx, y: cy, alive: true }); c = "."; }
       else if (c === "X") { exit = { x: cx, y: cy }; c = "."; }
       else if (c === "R") { reapers.push({ x: cx, y: cy }); c = "."; }
+      else if (c === GENERAL_TILE) { generals.push({ x: cx, y: cy }); c = "."; }
+      else if (c === LIFE_DOOR) lifeDoor = true;
       else if (eventKindOf(c)) { event = { kind: eventKindOf(c)!, tx: x, ty: y, x: cx, y: cy, used: false }; c = "."; }
       row.push(c);
     }
@@ -128,7 +137,10 @@ export function newFloor(carry?: Carry): World {
       hurt: 0, blink: 0, slowF: 1, cloudT: 0, poolT: 0,
       abilityCd: 0, guardT: 0, dashT: 0,
     },
-    enemies: reapers.map((r) => ({ type: "reaper" as const, r: 12, hp: Infinity, speed: 72, x: r.x, y: r.y, cd: 0, side: 1, dead: false, fed: 0, awake: false })),
+    enemies: [
+      ...reapers.map((r): Enemy => ({ type: "reaper", r: 12, hp: Infinity, speed: 72, x: r.x, y: r.y, cd: 0, side: 1, dead: false, fed: 0, awake: false })),
+      ...generals.map((g) => makeGeneral(depth, g.x, g.y)),
+    ],
     gens, genAt: new Map(gens.map((g) => [key(g.tx, g.ty), g])),
     pickups, levers, coffins, coffinAt: new Map(coffins.map((k) => [key(k.tx, k.ty), k])),
     traps, pools, conveyors, spores, hidden, tentWall, tentFloor, exit,
@@ -139,6 +151,7 @@ export function newFloor(carry?: Carry): World {
     feedback: carry?.feedback ?? { tipQueue: [], tipTime: 0, food: 0, foodLost: 0, potions: 0, reapers: 0, gates: 0, keys: 0, bosses: 0 },
     said: {}, lockSay: 0, reaperTip: 0, rockT: 4, shelfT: 5, lightsT: 10, dark: false, flick: false,
     bossFloor: depth % 5 === 0, bossDefeated: false, hurtBy: {}, event, curse: false,
+    lifeNeed: lifeDoor ? Math.min(lifeDoorNeed(depth), generals.length) : 0, generalKills: 0,
   };
   if (S.bossFloor && exit) {
     const tx = Math.floor(exit.x / T), ty = Math.floor(exit.y / T);

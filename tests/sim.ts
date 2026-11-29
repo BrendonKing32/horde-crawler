@@ -80,7 +80,7 @@ export function simulate(spec: SimSpec): SimResult {
   }
 }
 
-/** Aim at the nearest threat; walk toward food when hurt, else the champion, a spawner or the exit. */
+/** Aim at the nearest threat; walk toward food when hurt, else the champion, an awake General, a spawner or the exit. */
 function steer(p: typeof S.p, wanderT: number, wander: number) {
   const live = S.enemies.filter((e) => !e.dead && !e.under);
   const near = (r: number) => live.filter((e) => dist(e, p) < r);
@@ -94,9 +94,11 @@ function steer(p: typeof S.p, wanderT: number, wander: number) {
   let goal: { x: number; y: number } | null = null;
   const food = S.pickups.filter((k) => k.alive && k.type === "F").sort((a, b) => dist(a, p) - dist(b, p))[0];
   const boss = live.find((e) => e.type === "boss");
+  const general = live.filter((e) => e.type === "general" && e.awake).sort((a, b) => dist(a, p) - dist(b, p))[0];
   const gen = S.gens.filter((g) => g.alive).sort((a, b) => dist(a, p) - dist(b, p))[0];
   if (food && p.hp < p.maxHp * 0.55) goal = food;
   else if (boss) goal = dist(boss, p) > 5 * T ? boss : null;
+  else if (general) goal = dist(general, p) > 4 * T ? general : null;
   else if (gen) goal = dist(gen, p) > 2 * T ? gen : null;
   else goal = S.exit;
 
