@@ -12,6 +12,10 @@ export interface PlayerStats extends ClassStats {
   split: number;
   /** Enemies a shot passes through. */
   pierce: number;
+  /** Explosive-shot blast radius in pixels. */
+  blast: number;
+  /** Wall bounces for ricochet shots. */
+  bounces: number;
 }
 
 export interface Player extends Vec {

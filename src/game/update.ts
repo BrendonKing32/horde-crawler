@@ -74,7 +74,7 @@ function updatePlayer(dt: number) {
   if (input.abilityReq) {
     input.abilityReq = false;
     if (p.abilityCd <= 0) {
-      p.abilityCd = p.cls.color === "torch" ? 7 : 5;
+      p.abilityCd = p.st.abilityTime;
       if (p.cls.color === "torch") {
         p.guardT = 1.8;
         say("Bulwark. Monster hits are halved.");
@@ -96,7 +96,7 @@ function updatePlayer(dt: number) {
     for (let i = -s.split; i <= s.split; i++) {
       const a = base + i * 0.16, cx = Math.cos(a), cy = Math.sin(a);
       const style = p.ups.explosive ? "explosive" : p.ups.ricochet ? "ricochet" : undefined;
-      S.shots.push({ x: p.x + cx * 13, y: p.y + cy * 13, vx: cx * s.shotSpeed, vy: cy * s.shotSpeed, life: s.life, dmg: s.dmg * (style === "ricochet" ? 0.75 : 1), pierce: s.pierce, hits: new Set(), style, bounces: style === "ricochet" ? 1 : 0 });
+      S.shots.push({ x: p.x + cx * 13, y: p.y + cy * 13, vx: cx * s.shotSpeed, vy: cy * s.shotSpeed, life: s.life, dmg: s.dmg * (style === "ricochet" ? 0.75 : 1), pierce: s.pierce, hits: new Set(), style, bounces: style === "ricochet" ? s.bounces : 0 });
     }
   }
   if (input.potionReq) { input.potionReq = false; usePotion(); }
@@ -186,7 +186,7 @@ function hitShot(s: Shot) {
 }
 
 function explodeShot(s: Shot) {
-  const radius = 48;
+  const radius = S.p.st.blast;
   S.booms.push({ x: s.x, y: s.y, t: 0.25 });
   for (const e of S.enemies) {
     if (e.dead || e.under || e.type === "reaper" || Math.hypot(e.x - s.x, e.y - s.y) >= radius + e.r) continue;

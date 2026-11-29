@@ -1,7 +1,7 @@
 import { AREA, LEVERS, areaOf, buildFloor } from "../gen/generator";
 import { AREAS, CLASSES, T, type ClassId } from "./constants";
 import { mobHealth } from "./difficulty";
-import type { Carry, Coffin, Lever, Pickup, PickupType, Spawner, Trap, Vec, World } from "./types";
+import type { Carry, Coffin, Lever, Pickup, PickupType, PlayerStats, Spawner, Trap, Vec, World } from "./types";
 
 /** The live floor. Reassigned by newFloor(); other modules read it through this live binding. */
 export let S: World;
@@ -20,6 +20,9 @@ export const settings = {
   startDepth: 1,
   runSeed: 0,
 };
+
+/** Fresh per-run stats for a class: its base stats plus upgrade-only defaults. */
+export const baseStats = (cls: ClassId): PlayerStats => ({ ...CLASSES[cls], food: 100, drain: 1, split: 0, pierce: 0, blast: 48, bounces: 1 });
 
 /** Build a floor. Without `carry` this starts a fresh run with a new seed. */
 export function newFloor(carry?: Carry): World {
@@ -88,7 +91,7 @@ export function newFloor(carry?: Carry): World {
     p: {
       x: start.x, y: start.y, r: 11,
       hp: carry ? carry.hp : cls.hp, maxHp: cls.hp, cls,
-      st: carry ? carry.st : { ...cls, food: 100, drain: 1, split: 0, pierce: 0 },
+      st: carry ? carry.st : baseStats(settings.cls),
       face: { x: 1, y: 0 }, cd: 0, keys: 0,
       potions: carry ? carry.potions : 1, score: carry ? carry.score : 0,
       level: carry ? carry.level : 1, xp: carry ? carry.xp : 0, ups: carry ? carry.ups : {},

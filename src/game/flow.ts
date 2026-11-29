@@ -2,6 +2,7 @@ import type { ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
 import { releaseInput, releaseTouch } from "./input";
 import { say } from "./narrator";
+import { buildName } from "./progression";
 import { S, newFloor, setPaused, settings } from "./state";
 
 export function pauseRun() {
@@ -59,6 +60,7 @@ export function endRun(won: boolean) {
   $("rGens").textContent = String(S.smashed);
   $("rFloor").textContent = String(S.depth);
   $("rLvl").textContent = String(S.p.level);
+  $("rBuild").textContent = buildName(S.p.ups);
   $("ovEnd").hidden = false;
   $("goAgain").focus();
 }

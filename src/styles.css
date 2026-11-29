@@ -72,6 +72,10 @@ kbd{font-family:var(--mono);border:1px solid var(--edge);border-bottom-width:2px
 .row{display:flex;flex-wrap:wrap;gap:10px}
 .go.alt{background:transparent;color:var(--ink);border:1px solid var(--edge)}
 .ups{display:grid;gap:8px}
+.up small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
+.up .delta{color:var(--life)}
+.up.rare{border-style:dashed}
+.res .wide{grid-column:1/-1}.res .wide b{font-size:16px}
 .areas{display:grid;gap:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font-family:var(--mono);font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid var(--edge);background:var(--stone-2);color:var(--ink);cursor:pointer}

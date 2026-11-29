@@ -58,12 +58,14 @@ export interface ClassStats {
   shotSpeed: number;
   /** Shot lifetime in seconds (range = shotSpeed * life). */
   life: number;
+  /** Seconds between class ability uses. */
+  abilityTime: number;
   color: ColorName;
 }
 
 export const CLASSES: Record<ClassId, ClassStats> = {
-  warden: { hp: 500, speed: 140, armor: 0.7, dmg: 2, cd: 0.22, shotSpeed: 420, life: 0.7, color: "torch" },
-  ranger: { hp: 420, speed: 205, armor: 1.3, dmg: 1, cd: 0.11, shotSpeed: 580, life: 0.85, color: "ranger" },
+  warden: { hp: 500, speed: 140, armor: 0.7, dmg: 2, cd: 0.22, shotSpeed: 420, life: 0.7, abilityTime: 7, color: "torch" },
+  ranger: { hp: 420, speed: 205, armor: 1.3, dmg: 1, cd: 0.11, shotSpeed: 580, life: 0.85, abilityTime: 5, color: "ranger" },
 };
 
 /** Cheap deterministic per-tile hash for texture variation. */
