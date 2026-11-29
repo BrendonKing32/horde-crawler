@@ -39,9 +39,24 @@ describe("testing area shortcuts", () => {
 
     bindScreens();
     expect(areas.hidden).toBe(!dev);
+    if (dev) expect(buttons.map((button) => button.pressed)).toEqual(["true", "false"]);
     buttons[1].dispatchEvent(new Event("click"));
     expect(settings.startDepth).toBe(dev ? 46 : 1);
     expect(newFloor().depth).toBe(dev ? 46 : 1);
     if (dev) expect(buttons.map((button) => button.pressed)).toEqual(["false", "true"]);
+  });
+
+  it("reflects a custom starting depth without selecting an unrelated chip", () => {
+    vi.stubEnv("DEV", true);
+    settings.startDepth = 5;
+    const buttons = [new Button(1), new Button(46)];
+    vi.stubGlobal("document", {
+      getElementById: () => ({ hidden: true, addEventListener: vi.fn() }),
+      querySelectorAll: (selector: string) => selector === ".chip" ? buttons : [],
+    });
+
+    bindScreens();
+    expect(buttons.map((button) => button.pressed)).toEqual(["false", "false"]);
+    expect(newFloor().depth).toBe(5);
   });
 });

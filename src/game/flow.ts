@@ -59,10 +59,13 @@ export function bindScreens() {
   if (import.meta.env.DEV) {
     $("testAreas").hidden = false;
     const chips = [...document.querySelectorAll<HTMLButtonElement>(".chip")];
-    for (const b of chips) b.addEventListener("click", () => {
-      settings.startDepth = Number(b.dataset.depth);
-      chips.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    });
+    for (const b of chips) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.depth) === settings.startDepth));
+      b.addEventListener("click", () => {
+        settings.startDepth = Number(b.dataset.depth);
+        chips.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      });
+    }
   }
   document.querySelectorAll<HTMLElement>(".cls[data-cls]").forEach((b) => b.addEventListener("click", () => pickClass(b.dataset.cls as ClassId)));
   $("goClass").addEventListener("click", () => { $("ovEnd").hidden = true; $("ovStart").hidden = false; $("goStart").focus(); });
