@@ -50,7 +50,8 @@ export function endRun(won: boolean) {
   $("rFloor").textContent = String(S.depth);
   $("rLvl").textContent = String(S.p.level);
   const f = S.feedback;
-  $("rRecap").textContent = `Opened ${f.gates} gates and found ${f.keys} keys. Ate ${f.food} food (${f.foodLost} shot); used ${f.potions} potions, stopped ${f.reapers} reapers, and defeated ${f.bosses} champions.`;
+  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  $("rRecap").textContent = `Opened ${count(f.gates, "gate")} and found ${count(f.keys, "key")}. Ate ${f.food} food (${f.foodLost} shot); used ${count(f.potions, "potion")}, stopped ${count(f.reapers, "reaper")}, and defeated ${count(f.bosses, "champion")}.`;
   resetTutorial();
   $("ovEnd").hidden = false;
   $("goAgain").focus();

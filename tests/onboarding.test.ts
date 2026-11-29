@@ -84,7 +84,27 @@ describe("progressive guidance", () => {
     S.feedback.food = 2; S.feedback.foodLost = 1; S.feedback.keys = 1; S.feedback.gates = 1;
     endRun(true);
     expect(S.state).toBe("over");
-    expect(elements.get("rRecap")?.textContent).toBe("Opened 1 gates and found 1 keys. Ate 2 food (1 shot); used 1 potions, stopped 1 reapers, and defeated 1 champions.");
+    expect(elements.get("rRecap")?.textContent).toBe("Opened 1 gate and found 1 key. Ate 2 food (1 shot); used 1 potion, stopped 1 reaper, and defeated 1 champion.");
     expect(elements.get("tutorial")?.hidden).toBe(true);
+  });
+
+  it("counts actual food, key and lever interactions once across transitions", () => {
+    startRun();
+    const p = S.p, x = p.x, y = p.y;
+    S.grid = Array.from({ length: S.rows }, () => Array<string>(S.cols).fill("."));
+    S.genAt.clear(); S.coffinAt.clear(); S.gens = []; S.coffins = []; S.traps = [];
+    S.pools.clear(); S.enemies = []; S.exit = null;
+    S.levers = [{ x, y, id: 0, on: false }];
+    S.pickups = [
+      { type: "F", x, y, alive: true },
+      { type: "K", x, y, alive: true },
+      { type: "F", x: x + 2 * T, y, alive: true },
+    ];
+    S.shots = [{ x: x + 2 * T, y, vx: 0, vy: 0, life: 1, dmg: 1, pierce: 0, hits: new Set() }];
+    update(0);
+    update(0);
+    expect(S.feedback).toMatchObject({ food: 1, foodLost: 1, keys: 1, gates: 1 });
+    nextFloor();
+    expect(S.feedback).toMatchObject({ food: 1, foodLost: 1, keys: 1, gates: 1 });
   });
 });
