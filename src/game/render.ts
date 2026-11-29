@@ -9,8 +9,13 @@ import type { Enemy, Player } from "./types";
 
 let cv: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
+let mapCtx: CanvasRenderingContext2D | undefined;
 let dpr = 1, cw = 1, ch = 1, zoom = 1;
 let reduce = false;
+
+export function initMinimap(canvas: HTMLCanvasElement) {
+  mapCtx = canvas.getContext("2d")!;
+}
 
 export function initCanvas(canvas: HTMLCanvasElement) {
   cv = canvas;
@@ -60,6 +65,35 @@ export function render() {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawScreenOverlays(camX, camY, now);
+  drawMinimap();
+}
+
+function drawMinimap() {
+  const scale = 3, m = mapCtx;
+  if (!m) return;
+  m.fillStyle = C.void; m.fillRect(0, 0, S.cols * scale, S.rows * scale);
+  const gates = new Map<number, { x: number; y: number }>();
+  const doors: { x: number; y: number }[] = [];
+  for (let y = 0; y < S.rows; y++) for (let x = 0; x < S.cols; x++) {
+    const tile = S.grid[y][x], id = GATES.indexOf(tile);
+    if ("#tHQ".includes(tile)) continue;
+    m.fillStyle = id >= 0 ? PAIR[id] : tile === "D" ? C.gold : C.wallHi;
+    m.fillRect(x * scale, y * scale, scale, scale);
+    if (id >= 0 && !gates.has(id)) gates.set(id, { x, y });
+    if (tile === "D" && !doors.some((d) => Math.abs(d.x - x) <= 1 && Math.abs(d.y - y) <= 1)) doors.push({ x, y });
+  }
+  const mark = (x: number, y: number, text: string, color: string) => {
+    m.font = "bold 10px monospace"; m.textAlign = "center"; m.textBaseline = "middle";
+    m.lineWidth = 3; m.strokeStyle = C.void; m.strokeText(text, x, y);
+    m.fillStyle = color; m.fillText(text, x, y);
+  };
+  for (const [id, pos] of gates) mark((pos.x + 0.5) * scale, (pos.y + 0.5) * scale, `G${id + 1}`, PAIR[id]);
+  for (const d of doors) mark((d.x + 0.5) * scale, (d.y + 0.5) * scale, "D", C.gold);
+  for (const l of S.levers) if (!l.on) mark(l.x / T * scale, l.y / T * scale, `L${l.id + 1}`, PAIR[l.id]);
+  for (const p of S.pickups) if (p.alive && p.type === "K") mark(p.x / T * scale, p.y / T * scale, "K", C.gold);
+  if (S.exit) mark(S.exit.x / T * scale, S.exit.y / T * scale, "X", C.torch);
+  for (const e of S.enemies) if (e.type === "boss" && !e.dead) mark(e.x / T * scale, e.y / T * scale, "B", C.blood);
+  mark(S.p.x / T * scale, S.p.y / T * scale, "@", C.ink);
 }
 
 // ---------------------------------------------------------------- tiles

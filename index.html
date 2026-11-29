@@ -22,10 +22,15 @@
       <span class="stat"><span class="lbl">Ability</span><b id="ab">Bulwark ready</b></span>
       <span class="stat"><span class="lbl">Time</span><b id="tm">0:00</b></span>
     </div>
+    <div class="objectives"><span><span class="lbl">Objective</span> <b id="objective">No active objective</b></span><span id="gateStatus"></span><span id="championStatus"></span></div>
     <span class="keyhint">Move <kbd>WASD</kbd> · Aim with mouse · Fire <kbd>Space</kbd> · Ability <kbd>E</kbd> · Potion <kbd>K</kbd></span>
   </div>
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
+    <div class="map" aria-label="Floor map">
+      <canvas id="minimap" width="198" height="144" aria-label="Floor map: player, gates, levers, keys, vault doors, exit and champion"></canvas>
+      <div class="map-legend">@ you · G1/L1 gate/lever pair · K key · D door · X exit · B champion</div>
+    </div>
     <div class="say" id="say"></div>
     <div class="joyhint">Drag left to move · right to aim</div>
     <div class="pad">
