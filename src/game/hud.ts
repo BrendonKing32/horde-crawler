@@ -21,7 +21,8 @@ const width = (k: HudId, pct: number, digits: number) => {
 /** Destructible obstacles can be cleared; doors and gates require their own objectives. */
 export function objectiveState(s: World) {
   const gateClosed = GATES.split("").map((gate) => s.grid.some((row) => row.includes(gate)));
-  const gates = s.levers.map((l) => `Gate ${l.id + 1}: ${gateClosed[l.id] ? "locked" : "open"}`).join(" · ") || "No gates";
+  const gates = s.levers.slice().sort((a, b) => a.id - b.id)
+    .map((l) => `Gate ${l.id + 1}: ${gateClosed[l.id] ? "locked" : "open"}`).join(" · ") || "No gates";
   const champion = s.bossFloor ? `Champion: ${s.bossDefeated ? "defeated" : "alive"}` : "";
   if (!s.exit) return { objective: "No active objective", gates, champion };
 

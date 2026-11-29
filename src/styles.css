@@ -36,7 +36,7 @@ body{height:100%;background:var(--void);color:var(--ink);font-family:var(--mono)
 .stage{position:relative;flex:1;min-height:0;border:1px solid var(--edge);border-radius:6px;overflow:hidden;
   touch-action:none;user-select:none;-webkit-user-select:none;background:var(--void)}
 canvas{display:block;width:100%;height:100%}
-.map{position:absolute;top:8px;right:8px;width:min(198px,45%);padding:4px;background:rgba(11,13,18,.88);border:1px solid var(--edge);pointer-events:none}
+.map{position:absolute;top:8px;right:8px;width:min(206px,60%);padding:4px;background:rgba(11,13,18,.88);border:1px solid var(--edge);pointer-events:none}
 .map canvas{width:100%;height:auto;image-rendering:pixelated}
 .map-legend{font-size:10px;line-height:1.25;color:var(--ink)}
 .say{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 32px);

@@ -41,6 +41,13 @@ describe("objective HUD", () => {
     expect(objectiveState(s).objective).toBe("No reachable objective");
   });
 
+  it("lists gates in number order regardless of lever placement", () => {
+    const s = floor();
+    s.levers.unshift({ id: 1, ...point(7, 1), on: false });
+    s.grid[1][7] = "b";
+    expect(objectiveState(s).gates).toBe("Gate 1: locked · Gate 2: locked");
+  });
+
   it("reports actual gate state and the champion before and after defeat", () => {
     const s = floor();
     s.bossFloor = true;
