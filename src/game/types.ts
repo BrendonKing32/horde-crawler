@@ -129,6 +129,19 @@ export interface Camera { x: number; y: number; w: number; h: number }
 
 export type GameState = "ready" | "play" | "levelup" | "bossclear" | "over";
 
+export interface RunFeedback {
+  tips: Record<string, boolean>;
+  tipQueue: string[];
+  tipTime: number;
+  food: number;
+  foodLost: number;
+  potions: number;
+  reapers: number;
+  gates: number;
+  keys: number;
+  bosses: number;
+}
+
 /** Everything carried between floors of one run. */
 export interface Carry {
   depth: number;
@@ -143,6 +156,7 @@ export interface Carry {
   xp: number;
   ups: Record<string, number>;
   pending: number;
+  feedback?: RunFeedback;
 }
 
 export interface World {
@@ -187,6 +201,7 @@ export interface World {
   kills: number;
   smashed: number;
   pending: number;
+  feedback: RunFeedback;
   /** Narrator lines already spoken this floor. */
   said: Record<string, boolean>;
   lockSay: number;

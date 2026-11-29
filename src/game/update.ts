@@ -5,7 +5,7 @@ import { updateEnemies } from "./enemies";
 import { bossClear, nextFloor, endRun } from "./flow";
 import { updateHazards } from "./hazards";
 import { input } from "./input";
-import { pop, say, sayOnce, tickNarrator } from "./narrator";
+import { pop, say, sayOnce, tickNarrator, tutorial } from "./narrator";
 import { openLevelUp } from "./progression";
 import { S } from "./state";
 import type { Shot } from "./types";
@@ -22,6 +22,7 @@ export function update(dt: number) {
   while (S.drain >= 1) { S.drain -= 1; hurt(1, true); }
 
   updatePlayer(dt);
+  encounterTips();
   updateShots(dt);
   for (const c of S.coffins) c.hit = Math.max(0, c.hit - dt);
   updateSpawners(dt);
@@ -50,6 +51,7 @@ function updatePlayer(dt: number) {
   const touchAiming = !!input.aimJoy && Math.hypot(input.aimJoy.x - input.aimJoy.ox, input.aimJoy.y - input.aimJoy.oy) > 12;
   const L = Math.hypot(ix, iy);
   if (L > 0.25) {
+    tutorial("fire", "Aim with the mouse or right touch drag. Fire with Space, J, mouse, or FIRE.");
     const n = Math.min(L, 1);
     ix /= L; iy /= L;
     if (!input.aim && !touchAiming) p.face = { x: ix, y: iy };
@@ -103,6 +105,29 @@ function updatePlayer(dt: number) {
   p.blink = Math.max(0, p.blink - dt);
 }
 
+function encounterTips() {
+  const p = S.p;
+  const near = (x: number, y: number, distance = 5 * T) => Math.hypot(x - p.x, y - p.y) < distance;
+  if (S.gens.some((g) => g.alive && near(g.x, g.y)))
+    tutorial("spawner", "Shoot spawners to stop the monsters they produce.");
+  if (S.coffins.some((c) => c.alive && near(c.x, c.y)))
+    tutorial("coffin", "Shoot coffins for supplies, but beware what may emerge.");
+  if (S.levers.some((l) => !l.on && near(l.x, l.y)) ||
+      S.grid.some((row, y) => row.some((c, x) => GATES.includes(c) && near((x + 0.5) * T, (y + 0.5) * T))))
+    tutorial("gate", "Walk over a lever to open its matching numbered gate.");
+  if (S.pickups.some((k) => k.alive && k.type === "F" && near(k.x, k.y)))
+    tutorial("food", "Walk over food to restore health. Shots destroy it.");
+  if (S.pickups.some((k) => k.alive && k.type === "K" && near(k.x, k.y)))
+    tutorial("key", "Collect keys and walk into locked doors to spend them.");
+  if (S.pickups.some((k) => k.alive && k.type === "O" && near(k.x, k.y)) ||
+      S.enemies.some((e) => !e.dead && e.type === "reaper" && near(e.x, e.y, 10 * T)))
+    tutorial("potion", "Press K or POT to blast nearby enemies and hazards. Shooting a potion triggers a smaller blast.");
+  if (S.enemies.some((e) => !e.dead && e.type === "reaper" && near(e.x, e.y, 10 * T)))
+    tutorial("reaper", "Reapers ignore shots and drain health. Use a potion when one is near.");
+  if (S.enemies.some((e) => !e.dead && e.type === "boss" && near(e.x, e.y, 12 * T)))
+    tutorial("boss", "Champion ahead: dodge its charge and defeat it to unlock the exit.");
+}
+
 function updateShots(dt: number) {
   for (const s of S.shots) {
     s.life -= dt;
@@ -145,7 +170,7 @@ function hitShot(s: Shot) {
     if (Math.hypot(k.x - s.x, k.y - s.y) >= 12) continue;
     if (s.style === "explosive") { explodeShot(s); s.dead = true; break; }
     k.alive = false; s.dead = true;
-    if (k.type === "F") { say("You shot the food. Bold."); pop(k.x, k.y, "food lost", C.blood); }
+    if (k.type === "F") { S.feedback.foodLost++; say("Food destroyed! Find another before health runs out."); pop(k.x, k.y, "food lost", C.blood); }
     else { blast(k.x, k.y); say("Shot a potion. It went off anyway."); }
     break;
   }
@@ -195,7 +220,7 @@ function explodeShot(s: Shot) {
   for (const k of S.pickups) {
     if (!k.alive || (k.type !== "F" && k.type !== "O") || Math.hypot(k.x - s.x, k.y - s.y) >= radius) continue;
     k.alive = false;
-    if (k.type === "F") { say("You shot the food. Bold."); pop(k.x, k.y, "food lost", C.blood); }
+    if (k.type === "F") { S.feedback.foodLost++; say("Food destroyed! Find another before health runs out."); pop(k.x, k.y, "food lost", C.blood); }
     else { blast(k.x, k.y); say("Shot a potion. It went off anyway."); }
   }
 }
@@ -218,26 +243,27 @@ function updateLeversAndPickups() {
   for (const l of S.levers) {
     if (l.on || Math.hypot(l.x - p.x, l.y - p.y) > p.r + 12) continue;
     l.on = true;
+    S.feedback.gates++;
     const ch = GATES[l.id];
     for (let ty = 0; ty < S.rows; ty++) for (let tx = 0; tx < S.cols; tx++)
       if (S.grid[ty][tx] === ch) { S.grid[ty][tx] = "."; S.opening.push({ tx, ty, id: l.id, t: 0.6 }); }
-    pop(l.x, l.y - 12, "clunk", PAIR[l.id]);
-    say("A gate grinds open somewhere.");
+    pop(l.x, l.y - 12, `gate ${l.id + 1} open`, PAIR[l.id]);
+    say(`Lever ${l.id + 1}: gate ${l.id + 1} opened.`);
   }
   for (const k of S.pickups) {
     if (!k.alive || Math.hypot(k.x - p.x, k.y - p.y) > p.r + 10) continue;
     k.alive = false;
-    if (k.type === "F") { p.hp = Math.min(999, p.hp + p.st.food); pop(k.x, k.y, `+${p.st.food}`, C.life); say("Food. Eat while you can."); }
-    else if (k.type === "O") { p.potions = Math.min(9, p.potions + 1); pop(k.x, k.y, "potion", C.mana); }
-    else if (k.type === "K") { p.keys++; pop(k.x, k.y, "key", C.gold); say("Key found. Something is locked nearby."); }
+    if (k.type === "F") { const healed = Math.min(999 - p.hp, p.st.food); p.hp += healed; S.feedback.food++; pop(k.x, k.y, `+${Math.ceil(healed)} health`, C.life); say("Food restores health. Keep looking for more."); }
+    else if (k.type === "O") { const gained = p.potions < 9; p.potions = Math.min(9, p.potions + 1); pop(k.x, k.y, gained ? "+1 potion" : "potions full", C.mana); say(gained ? "Potion collected. Press K or POT to use it." : "Potion inventory full."); }
+    else if (k.type === "K") { p.keys++; S.feedback.keys++; pop(k.x, k.y, "+1 key", C.gold); say("Key found. Walk into a locked door to use it."); }
     else { p.score += 100; pop(k.x, k.y, "+100", C.gold); }
   }
 }
 
 function healthWarnings() {
   const hp = S.p.hp;
-  if (hp <= 300) sayOnce("low", "Health is fading. Find food.");
-  if (hp <= 120) sayOnce("crit", "Almost out. Every second counts.");
+  if (hp <= 300 && hp > 120) sayOnce("low", "Health is fading. Find food, and don't shoot it.");
+  if (hp <= 120) sayOnce("crit", "Critical health! Find food now; health drains every second.");
   if (hp > 360) { S.said.low = false; S.said.crit = false; }
 }
 

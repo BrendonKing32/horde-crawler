@@ -16,6 +16,7 @@ export function hurt(n: number, raw = false) {
   if (!raw && p.guardT > 0) n *= 0.5;
   p.hp -= raw ? n : n * p.st.armor;
   if (raw) return;
+  pop(p.x, p.y - 20, `-${Math.ceil(n * p.st.armor)} health`, C.blood);
   p.hurt = Math.min(1, p.hurt + n / 40);
   if (n >= 20) p.blink = 0.12;
 }
@@ -27,14 +28,16 @@ export function killEnemy(e: Enemy) {
   if (e.dead) return;
   e.dead = true;
   S.kills++;
+  if (e.type === "reaper") S.feedback.reapers++;
+  pop(e.x, e.y - 12, e.type === "boss" ? "champion defeated" : e.type === "reaper" ? "reaper defeated" : `+${POINTS[e.type]}`, C.ink);
   if (e.type === "boss") {
+    S.feedback.bosses++;
     S.bossDefeated = true;
     say("The champion falls. The area exit is open.");
   }
   // crypt: a third of grunts leave bones that rise again unless stomped
   if (e.type === "grunt" && S.area.style === "brick" && !e.risen && Math.random() < 0.35) S.bones.push({ x: e.x, y: e.y, t: 2.5 });
   gainXp(XP[e.type]);
-  if (e.type === "reaper") pop(e.x, e.y, "+250", C.wisp);
   S.p.score += POINTS[e.type];
 }
 
@@ -77,6 +80,7 @@ export function usePotion() {
   const p = S.p;
   if (p.potions <= 0) { say("No potions left."); return; }
   p.potions--;
+  S.feedback.potions++;
   if (p.ups.alchemist) p.abilityCd = 0;
   S.flash = reducedMotion() ? 0.2 : 0.45;
   const radius = POTION_RADIUS * (p.ups.alchemist ? 0.75 : 1);

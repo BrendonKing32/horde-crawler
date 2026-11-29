@@ -96,6 +96,7 @@ export function newFloor(carry?: Carry): World {
     cam: null, state: "ready",
     time: carry ? carry.time : 0, drain: 0, flash: 0,
     kills: carry ? carry.kills : 0, smashed: carry ? carry.smashed : 0, pending: carry ? carry.pending : 0,
+    feedback: carry?.feedback ?? { tips: {}, tipQueue: [], tipTime: 0, food: 0, foodLost: 0, potions: 0, reapers: 0, gates: 0, keys: 0, bosses: 0 },
     said: {}, lockSay: 0, reaperTip: 0, rockT: 4, shelfT: 5, lightsT: 10, dark: false, flick: false,
     bossFloor: depth % 5 === 0, bossDefeated: false,
   };

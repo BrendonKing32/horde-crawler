@@ -19,6 +19,8 @@ export function hud() {
   const p = S.p, hp = Math.max(0, Math.ceil(p.hp)), low = hp <= 150;
   set("hpv", String(hp));
   el.hpv.classList.toggle("low", low);
+  $("hpWarning").hidden = !low;
+  $("hpWarning").textContent = hp <= 60 ? "Critical · find food now" : "Low · find food";
   width("hpb", (hp / p.maxHp) * 100, 1);
   el.hpb.classList.toggle("low", low);
   set("fl", String(S.depth));

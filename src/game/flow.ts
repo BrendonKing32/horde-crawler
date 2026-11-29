@@ -1,16 +1,19 @@
 import type { ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
 import { releaseTouch } from "./input";
-import { say } from "./narrator";
+import { resetTutorial, say, tutorial } from "./narrator";
 import { S, newFloor, settings } from "./state";
 
 export function startRun() {
   releaseTouch();
   newFloor();
+  resetTutorial();
   S.state = "play";
   $("ovStart").hidden = true;
   $("ovEnd").hidden = true;
   say(S.depth > 1 ? `Floor ${S.depth}: ${S.area.name}.` : "Health drains every second. Keep moving.");
+  tutorial("move", "Move with WASD or arrows, or drag the left side on touch.");
+  if (S.bossFloor) tutorial("boss", "Champion ahead: dodge its charge and defeat it to unlock the exit.");
 }
 
 /** Carry the run onto the next floor. Clearing a floor is worth 100 x floor number. */
@@ -19,11 +22,12 @@ export function nextFloor() {
   p.score += 100 * S.depth;
   newFloor({
     depth: S.depth + 1, hp: p.hp, potions: p.potions, score: p.score, time: S.time,
-    kills: S.kills, smashed: S.smashed, st: p.st, level: p.level, xp: p.xp, ups: p.ups, pending: S.pending,
+    kills: S.kills, smashed: S.smashed, st: p.st, level: p.level, xp: p.xp, ups: p.ups, pending: S.pending, feedback: S.feedback,
   });
   S.state = "play";
   releaseTouch();
   say(S.depth % 5 === 1 ? `Floor ${S.depth}: ${S.area.name}.` : `Floor ${S.depth}. Deeper and hungrier.`);
+  if (S.bossFloor) tutorial("boss", "Champion ahead: dodge its charge and defeat it to unlock the exit.");
 }
 
 export function bossClear() {
@@ -45,6 +49,9 @@ export function endRun(won: boolean) {
   $("rGens").textContent = String(S.smashed);
   $("rFloor").textContent = String(S.depth);
   $("rLvl").textContent = String(S.p.level);
+  const f = S.feedback;
+  $("rRecap").textContent = `Opened ${f.gates} gates and found ${f.keys} keys. Ate ${f.food} food (${f.foodLost} shot); used ${f.potions} potions, stopped ${f.reapers} reapers, and defeated ${f.bosses} champions.`;
+  resetTutorial();
   $("ovEnd").hidden = false;
   $("goAgain").focus();
 }

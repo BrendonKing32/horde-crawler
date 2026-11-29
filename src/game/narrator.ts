@@ -18,8 +18,34 @@ export function sayOnce(key: string, text: string) {
   say(text);
 }
 
+/** Queue first-encounter guidance separately from short-lived action messages. */
+export function tutorial(key: string, text: string) {
+  const f = S.feedback;
+  if (f.tips[key]) return;
+  f.tips[key] = true;
+  f.tipQueue.push(text);
+  if (f.tipQueue.length === 1) showTutorial();
+}
+
+function showTutorial() {
+  const el = $("tutorial");
+  el.textContent = S.feedback.tipQueue[0] ?? "";
+  el.hidden = !S.feedback.tipQueue.length;
+  S.feedback.tipTime = S.feedback.tipQueue.length ? 5 : 0;
+}
+
+export function resetTutorial() {
+  $("tutorial").hidden = true;
+  $("tutorial").textContent = "";
+}
+
 export function tickNarrator(dt: number) {
   if (sayT > 0) { sayT -= dt; if (sayT <= 0) $("say").classList.remove("on"); }
+  const f = S.feedback;
+  if (f.tipQueue.length && (f.tipTime -= dt) <= 0) {
+    f.tipQueue.shift();
+    showTutorial();
+  }
 }
 
 /** Floating text in world space. */
