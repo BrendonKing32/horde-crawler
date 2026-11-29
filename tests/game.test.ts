@@ -3,17 +3,21 @@ import { blast, hitCoffin, hitGen, killEnemy, spawnFrom, usePotion } from "../sr
 import { AREAS, T } from "../src/game/constants";
 import { updateEnemies } from "../src/game/enemies";
 import { updateHazards } from "../src/game/hazards";
-import { input } from "../src/game/input";
+import { pauseRun, resumeRun } from "../src/game/flow";
+import { bindInput, input, releaseInput } from "../src/game/input";
 import { eligibleUpgrades, UPGRADES } from "../src/game/progression";
-import type { Enemy } from "../src/game/types";
+import { DEFAULT_SETTINGS, gameSettings } from "../src/game/settings";
+import type { Enemy, GameState } from "../src/game/types";
 import { update } from "../src/game/update";
 import { blocked } from "../src/game/world";
-import { newFloor, settings } from "../src/game/state";
+import { newFloor, setPaused, settings } from "../src/game/state";
 
 vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn(), tutorial: vi.fn(), resetTutorial: vi.fn(), tipSeen: vi.fn() }));
 
 afterEach(() => {
   input.keys.clear();
+  input.joy = null; input.aimJoy = null; input.aim = null; input.aimDirection = null;
+  Object.assign(gameSettings, DEFAULT_SETTINGS);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -22,11 +26,51 @@ function enemy(x: number, y: number, type: Enemy["type"] = "biter"): Enemy {
   return { type, x, y, r: 6, hp: type === "reaper" ? Infinity : 100, speed: 0, cd: 10, side: 1, dead: false };
 }
 
+describe("input preferences", () => {
+  it("changes movement and aim joystick sensitivity", () => {
+    const world = combatFloor(1);
+    input.joy = { id: 1, ox: 0, oy: 0, x: 15, y: 0 };
+    input.aimJoy = { id: 2, ox: 0, oy: 0, x: 0, y: 10 };
+    gameSettings.touchSensitivity = "low";
+    const start = world.p.x;
+    update(0.01);
+    expect(world.p.x).toBe(start);
+    expect(input.aimDirection).toBeNull();
+    gameSettings.touchSensitivity = "high";
+    update(0.01);
+    expect(world.p.x).toBeGreaterThan(start);
+    expect(input.aimDirection).toEqual({ x: 0, y: 1 });
+    expect(world.p.face).toEqual({ x: 0, y: 1 });
+  });
+
+  it("aims in the movement direction when selected, ignoring pointer aim", () => {
+    const world = combatFloor(1);
+    gameSettings.aimStyle = "movement";
+    input.aim = { x: world.p.x, y: world.p.y + 100 };
+    input.aimJoy = { id: 2, ox: 0, oy: 0, x: 0, y: 50 };
+    input.keys.add("d");
+    update(0.01);
+    expect(world.p.face).toEqual({ x: 1, y: 0 });
+  });
+
+  it("reduces potion flashes without changing their effects", () => {
+    const world = combatFloor(1);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    gameSettings.reducedEffects = true;
+    world.enemies = [enemy(world.p.x + 10, world.p.y)];
+    usePotion();
+    expect(world.flash).toBe(0.2);
+    expect(world.enemies[0].dead).toBe(true);
+    expect(world.p.potions).toBe(0);
+  });
+});
+
 function combatFloor(depth: number) {
   const previousDepth = settings.startDepth;
   settings.startDepth = depth;
   try {
     const world = newFloor();
+    world.state = "play";
     world.grid = Array.from({ length: world.rows }, () => Array<string>(world.cols).fill("."));
     world.genAt.clear(); world.coffinAt.clear(); world.coffins = [];
     world.enemies = []; world.pickups = []; world.levers = []; world.exit = null;
@@ -38,6 +82,143 @@ function combatFloor(depth: number) {
     settings.startDepth = previousDepth;
   }
 }
+
+describe("run pause", () => {
+  it("starts each new floor ready", () => {
+    expect(newFloor().state).toBe("ready");
+  });
+
+  it.each(["ready", "levelup", "bossclear", "over"] as const)(
+    "does not replace the %s state with pause or play",
+    (state) => {
+      const world = combatFloor(1);
+      world.state = state;
+      expect(setPaused(true)).toBe(false);
+      expect(setPaused(false)).toBe(false);
+      pauseRun();
+      resumeRun();
+      expect(world.state).toBe(state);
+    },
+  );
+
+  it.each<GameState>(["ready", "paused", "levelup", "bossclear", "over"])(
+    "does not advance any simulation or pending upgrade in %s",
+    (state) => {
+      const world = combatFloor(1), { x, y } = world.p;
+      world.state = state;
+      world.pending = 1;
+      world.drain = 0.9;
+      world.p.abilityCd = 3; world.p.guardT = 1; world.p.dashT = 0.2;
+      world.p.hurt = 0.5; world.p.blink = 0.5;
+      world.p.cloudT = 0.8; world.p.poolT = 0.8;
+      world.enemies = [{ ...enemy(x, y), speed: 50, cd: 0, hit: 0.2 }];
+      world.gens[0].t = 0; world.gens[0].hit = 0.3;
+      world.coffins = [{ x, y, tx: 5, ty: 5, hp: 3, alive: true, hit: 0.3 }];
+      world.shots = [{ x, y, vx: 100, vy: 0, life: 1, dmg: 1, pierce: 0, hits: new Set() }];
+      world.enemyShots = [{ x, y, vx: 100, vy: 0, life: 1 }];
+      world.bombs = [{ sx: x, sy: y, tx: x, ty: y, t: 0.9, dur: 1 }];
+      world.balloons = [{ x, y, vx: 100, vy: 0, t: 1, c: "red" }];
+      world.clouds = [{ x, y, r: 40, t: 1, seed: 0 }];
+      world.rocks = [{ x, y, t: 0.9, dur: 1 }];
+      world.bones = [{ x, y, t: 0.1 }];
+      world.traps = [{ x, y, tx: 5, ty: 5, ph: 0, hitE: new Set() }];
+      world.pools.add(5 * world.cols + 5);
+      world.pops = [{ x, y, text: "test", color: "red", t: 1 }];
+      world.booms = [{ x, y, t: 1 }];
+      world.opening = [{ tx: 5, ty: 5, id: 0, t: 0.6 }];
+      world.flash = 0.5;
+      input.keys.add("d");
+      const before = structuredClone(world);
+      update(10);
+      expect(world).toEqual(before);
+    },
+  );
+
+  it("resumes the same world and advances timers only by the next simulation step", () => {
+    const world = combatFloor(1), { x, y } = world.p;
+    world.gens = [];
+    world.drain = 0.9;
+    world.p.abilityCd = 3;
+    world.enemies = [enemy(x + 100, y)];
+    world.clouds = [{ x: x + 100, y, r: 10, t: 2, seed: 0 }];
+    world.booms = [{ x, y, t: 1 }];
+    const hp = world.p.hp;
+    expect(setPaused(true)).toBe(true);
+    expect(setPaused(true)).toBe(false);
+    const before = structuredClone(world);
+    update(60);
+    expect(world).toEqual(before);
+    expect(setPaused(false)).toBe(true);
+    expect(setPaused(false)).toBe(false);
+    update(0.2);
+    expect(world.state).toBe("play");
+    expect(world.time).toBeCloseTo(0.2);
+    expect(world.p.hp).toBe(hp - 1);
+    expect(world.drain).toBeCloseTo(0.1);
+    expect(world.p.abilityCd).toBeCloseTo(2.8);
+    expect(world.enemies[0].cd).toBeCloseTo(9.8);
+    expect(world.clouds[0].t).toBeCloseTo(1.8);
+    expect(world.booms[0].t).toBeCloseTo(0.8);
+  });
+
+  it("clears held input, requires visible resume, and returns focus to the game", () => {
+    const world = combatFloor(1);
+    const elements = {
+      bFire: { classList: { remove: vi.fn() } },
+      ovPause: { hidden: true },
+      goResume: { focus: vi.fn() },
+      stage: { focus: vi.fn() },
+    };
+    const doc = { hidden: false, getElementById: (id: string) => elements[id as keyof typeof elements] };
+    vi.stubGlobal("document", doc);
+    input.keys.add("d"); input.fireTouch = true; input.fireMouse = true;
+    input.potionReq = true; input.abilityReq = true;
+    input.joy = { id: 1, ox: 0, oy: 0, x: 50, y: 0 };
+    pauseRun();
+    expect(world.state).toBe("paused");
+    expect(elements.ovPause.hidden).toBe(false);
+    expect(elements.goResume.focus).toHaveBeenCalledOnce();
+    expect(input.keys.size).toBe(0);
+    expect(input.joy).toBeNull();
+    expect(input.fireTouch || input.fireMouse || input.potionReq || input.abilityReq).toBe(false);
+    doc.hidden = true;
+    resumeRun();
+    expect(world.state).toBe("paused");
+    expect(elements.stage.focus).not.toHaveBeenCalled();
+    doc.hidden = false;
+    resumeRun();
+    expect(world.state).toBe("play");
+    expect(elements.ovPause.hidden).toBe(true);
+    expect(elements.stage.focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it("requires fresh key presses after pause and suppresses repeated button activation", () => {
+    const world = combatFloor(1);
+    const handlers = new Map<string, (event: KeyboardEvent) => void>();
+    vi.stubGlobal("addEventListener", (type: string, handler: (event: KeyboardEvent) => void) => handlers.set(type, handler));
+    const element = { addEventListener: vi.fn(), classList: { remove: vi.fn() } };
+    vi.stubGlobal("document", { getElementById: () => element });
+    bindInput(element as unknown as HTMLElement, { isPlaying: () => world.state === "play", onKey: () => false });
+    const keydown = (key: string, repeat = false) => {
+      const event = { key, repeat, preventDefault: vi.fn() };
+      handlers.get("keydown")!(event as unknown as KeyboardEvent);
+      return event;
+    };
+    keydown("d");
+    keydown(" ");
+    setPaused(true);
+    releaseInput();
+    expect(keydown("Enter", true).preventDefault).toHaveBeenCalled();
+    setPaused(false);
+    expect(keydown("d", true).preventDefault).toHaveBeenCalled();
+    expect(keydown(" ", true).preventDefault).toHaveBeenCalled();
+    expect(input.keys.size).toBe(0);
+    keydown("d");
+    expect(input.keys.has("d")).toBe(true);
+    keydown("d", true);
+    expect(input.keys.has("d")).toBe(true);
+  });
+});
 
 describe("mob difficulty scaling", () => {
   it.each([[1, 1, 1], [11, 2, 1.5], [51, 6, 3.5]])(
@@ -203,6 +384,7 @@ describe("potion balance", () => {
 describe("spawner balance", () => {
   it.each(["horde", "lobber"] as const)("shortens %s cooldowns by 35 percent at every tier", (kind) => {
     const world = newFloor();
+    world.state = "play";
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     world.grid = Array.from({ length: world.rows }, () => Array<string>(world.cols).fill("."));
     world.genAt.clear(); world.coffinAt.clear(); world.coffins = [];
@@ -350,6 +532,7 @@ describe("area champions", () => {
   describe("build-changing upgrades", () => {
     function emptyWorld() {
       const world = newFloor();
+      world.state = "play";
       world.grid = Array.from({ length: world.rows }, () => Array<string>(world.cols).fill("."));
       world.genAt.clear(); world.gens = []; world.coffinAt.clear(); world.coffins = [];
       world.pickups = []; world.enemies = []; world.levers = []; world.exit = null;
