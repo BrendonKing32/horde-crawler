@@ -127,7 +127,7 @@ export interface Boom extends Vec { t: number }
 export interface GateOpening { tx: number; ty: number; id: number; t: number }
 export interface Camera { x: number; y: number; w: number; h: number }
 
-export type GameState = "ready" | "play" | "levelup" | "bossclear" | "over";
+export type GameState = "ready" | "play" | "paused" | "levelup" | "bossclear" | "over";
 
 /** Everything carried between floors of one run. */
 export interface Carry {

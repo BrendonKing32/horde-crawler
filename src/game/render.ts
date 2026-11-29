@@ -28,7 +28,7 @@ export function initCanvas(canvas: HTMLCanvasElement) {
 }
 
 export function render() {
-  const p = S.p, now = performance.now() / 1000;
+  const p = S.p, now = S.time;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = C.void;
   ctx.fillRect(0, 0, cw, ch);

@@ -61,6 +61,7 @@ kbd{font-family:var(--mono);border:1px solid var(--edge);border-bottom-width:2px
 .go{justify-self:start;font-family:var(--display);font-size:18px;padding:10px 22px;border-radius:4px;border:0;
   background:var(--torch);color:#1a1206;cursor:pointer}
 .go:focus-visible,.pad button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.go.pause{min-width:44px;min-height:44px;padding:8px 16px}
 .classes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cls{display:grid;gap:4px;align-content:start;text-align:left;padding:12px;border-radius:6px;border:1px solid var(--edge);background:var(--stone-2);color:var(--ink);font-family:var(--mono);cursor:pointer}
 .cls b{font-family:var(--display);font-size:18px;font-weight:700}
