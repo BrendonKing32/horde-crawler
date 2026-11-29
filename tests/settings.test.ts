@@ -18,15 +18,17 @@ describe("game settings", () => {
 
   it("round trips valid values", () => {
     const store = storage();
-    const value: GameSettings = { sound: false, reducedEffects: true, aimStyle: "movement", touchSensitivity: "high" };
+    const value: GameSettings = {
+      sound: false, reducedEffects: true, aimStyle: "movement", touchSensitivity: "high", reduceFlashing: true, highContrast: true, textScale: 1.5,
+    };
     saveSettings(value, store);
     expect(loadSettings(store)).toEqual(value);
   });
 
   it("defaults invalid fields without discarding valid fields", () => {
     expect(loadSettings(storage(JSON.stringify({
-      sound: "false", reducedEffects: true, aimStyle: "invalid", touchSensitivity: 100,
-    })))).toEqual({ ...DEFAULT_SETTINGS, reducedEffects: true });
+      sound: "false", reducedEffects: true, aimStyle: "invalid", touchSensitivity: 100, reduceFlashing: 1, highContrast: true, textScale: 3,
+    })))).toEqual({ ...DEFAULT_SETTINGS, reducedEffects: true, highContrast: true });
     for (const raw of ["{", "null", "[]", "42"]) expect(loadSettings(storage(raw))).toEqual(DEFAULT_SETTINGS);
   });
 

@@ -1,11 +1,13 @@
 import { GATES } from "../gen/generator";
-import { BULBS, C, DISPLAY_FONT, PAIR, T, hash, reducedMotion } from "./constants";
+import { BULBS, C, DISPLAY_FONT, PAIR, T, hash, reducedFlashing, reducedMotion } from "./constants";
+import { gameSettings } from "./settings";
 import { MINE_RADIUS } from "./abilities";
 import { inView } from "./actions";
 import { input } from "./input";
 import { blackoutRadii } from "./lighting";
 import { highTide, inAstralBeam } from "./area-mechanics";
-import { S } from "./state";
+import { TRAILS } from "./meta";
+import { S, settings } from "./state";
 import type { Enemy, Player } from "./types";
 import { gridVersion } from "./world";
 
@@ -17,6 +19,8 @@ let mapTiles: HTMLCanvasElement | undefined, mapVersion = "";
 const mapGates = new Map<number, { x: number; y: number }>(), mapDoors: { x: number; y: number }[] = [];
 let dpr = 1, cw = 1, ch = 1, zoom = 1;
 let reduce = false;
+/** No flicker or blinking: blinking warnings are drawn steady instead. */
+let calm = false;
 
 export function initMinimap(canvas: HTMLCanvasElement) {
   mapCtx = canvas.getContext("2d")!;
@@ -41,6 +45,7 @@ let clock = 0, last: number | null = null;
 
 export function render() {
   reduce = reducedMotion();
+  calm = reducedFlashing();
   const t = performance.now() / 1000;
   if (S.state !== "paused" && last !== null) clock += Math.min(0.05, t - last);
   last = t;
@@ -176,7 +181,7 @@ function drawWall(x: number, y: number, now: number) {
         ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(px, py + T / 2 - 1, T, 2);
         ctx.fillStyle = B.hi; ctx.fillRect(px + 4, py + 5, 3, T - 8); ctx.fillRect(px + 20, py + 5, 3, T - 8);
         if (open) for (let i = 0; i < 2; i++) {
-          const on = !S.dark && !(S.flick && !reduce && Math.floor(now * 10 + i + x) % 2), col = BULBS[(x * 2 + i) % 4];
+          const on = !S.dark && !(S.flick && !calm && Math.floor(now * 10 + i + x) % 2), col = BULBS[(x * 2 + i) % 4];
           ctx.fillStyle = on ? col : "#2a2230";
           ctx.beginPath(); ctx.arc(px + 8 + i * 16, py + T - 6, 2.6, 0, 7); ctx.fill();
           if (on) { ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(px + 8 + i * 16, py + T - 6, 7, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
@@ -250,7 +255,7 @@ function drawFloor(x: number, y: number, c: string, now: number) {
   }
   if (S.pools.has(k)) {
     ctx.fillStyle = "rgba(110,150,36,.55)"; ctx.fillRect(px, py, T, T);
-    if (!reduce && (h + Math.floor(now * 2)) % 7 === 0) { ctx.fillStyle = "rgba(190,220,110,.65)"; ctx.beginPath(); ctx.arc(px + 8 + (h % 16), py + 8 + ((h >> 4) % 16), 2.5, 0, 7); ctx.fill(); }
+    if (!calm && (h + Math.floor(now * 2)) % 7 === 0) { ctx.fillStyle = "rgba(190,220,110,.65)"; ctx.beginPath(); ctx.arc(px + 8 + (h % 16), py + 8 + ((h >> 4) % 16), 2.5, 0, 7); ctx.fill(); }
   }
 
   // floor flecks per area
@@ -331,8 +336,14 @@ function drawFloorObjects(now: number) {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
       const sx = px + 8 + i * 8, sy = py + 8 + j * 8;
       if (tr.up) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(sx - 3, sy + 3); ctx.lineTo(sx, sy - 5); ctx.lineTo(sx + 3, sy + 3); ctx.fill(); }
-      else { ctx.fillStyle = tr.warn && (reduce || Math.floor(now * 12) % 2) ? C.blood : "#070909"; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
+      else { ctx.fillStyle = tr.warn && (calm || Math.floor(now * 12) % 2) ? C.blood : "#070909"; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
     }
+  }
+  // the warning lights also get a shape cue, so a trap about to fire isn't signalled by colour and blinking alone
+  ctx.font = `700 14px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+  for (const tr of S.traps) if (tr.warn && !tr.up && inView(tr.x, tr.y)) {
+    ctx.lineWidth = 3; ctx.strokeStyle = "#070909"; ctx.strokeText("!", tr.x, tr.y - 18);
+    ctx.fillStyle = "#ffcc66"; ctx.fillText("!", tr.x, tr.y - 18);
   }
   if (S.event && inView(S.event.x, S.event.y)) drawEvent(now);
   for (const m of S.mines) {
@@ -341,7 +352,7 @@ function drawFloorObjects(now: number) {
     if (armed) { ctx.strokeStyle = "rgba(232,196,90,.18)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(m.x, m.y, MINE_RADIUS, 0, 7); ctx.stroke(); }
     ctx.fillStyle = "#3a3324"; ctx.beginPath(); ctx.arc(m.x, m.y, 6, 0, 7); ctx.fill();
     ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = !armed ? C.dim : reduce || Math.floor(now * 4) % 2 ? C.blood : "#5a1a22";
+    ctx.fillStyle = !armed ? C.dim : calm || Math.floor(now * 4) % 2 ? C.blood : "#5a1a22";
     ctx.fillRect(m.x - 1.5, m.y - 1.5, 3, 3);
   }
   for (const b of S.bones) {
@@ -595,11 +606,33 @@ function drawProjectiles(now: number) {
   }
 }
 
+/** Recent player positions for the cosmetic trail; cleared when the floor changes. */
+const trail: { x: number; y: number }[] = [];
+let trailFloor: object | null = null;
+
+/** Cosmetic only. Not drawn under reduced effects, since it is motion that carries no information. */
+function drawTrail(p: Player) {
+  if (trailFloor !== S) { trailFloor = S; trail.length = 0; }
+  const t = settings.trail;
+  if (!t || reduce) { trail.length = 0; return; }
+  const last = trail[trail.length - 1];
+  if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 6) { trail.push({ x: p.x, y: p.y }); if (trail.length > 12) trail.shift(); }
+  ctx.fillStyle = TRAILS[t].color;
+  for (let i = 0; i < trail.length - 1; i++) {
+    const k = (i + 1) / trail.length;
+    ctx.globalAlpha = 0.35 * k;
+    ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, 3 + 4 * k, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawPlayer(p: Player) {
+  drawTrail(p);
   ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 10, 4, 0, 0, 7); ctx.fill();
   ctx.fillStyle = p.blink > 0 ? C.ink : C[p.cls.color];
   ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
   ctx.strokeStyle = "#3a2408"; ctx.lineWidth = 2; ctx.stroke();
+  if (gameSettings.highContrast) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3, 0, 7); ctx.stroke(); }
   const fx = p.face.x, fy = p.face.y;
   ctx.fillStyle = "#3a2408"; ctx.beginPath();
   ctx.moveTo(p.x + fx * 15, p.y + fy * 15); ctx.lineTo(p.x + fx * 6 - fy * 5, p.y + fy * 6 + fx * 5); ctx.lineTo(p.x + fx * 6 + fy * 5, p.y + fy * 6 - fx * 5);
@@ -613,7 +646,7 @@ function drawScreenOverlays(camX: number, camY: number, now: number) {
   // torchlight: shrinks with health; lights-out shrinks it hard
   const sx = (p.x - camX) * zoom, sy = (p.y - camY) * zoom, R = Math.max(cw, ch);
   let light = 0.22 + 0.38 * Math.min(1, Math.max(0, p.hp) / p.maxHp);
-  if (S.flick && !reduce && Math.floor(now * 10) % 2) light *= 0.8;
+  if (S.flick && !calm && Math.floor(now * 10) % 2) light *= 0.8;
   const radii = S.dark
     ? blackoutRadii(zoom, p.hp / p.maxHp)
     : { inner: R * light * 0.5, outer: R * (light + 0.35) };

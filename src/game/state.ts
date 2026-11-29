@@ -3,6 +3,7 @@ import { AREA, LEVERS, areaOf, buildFloor } from "../gen/generator";
 import { AREAS, CLASSES, T, type ClassId } from "./constants";
 import { BOSS, bossHealth, bossPattern } from "./difficulty";
 import type { Challenge } from "./challenge";
+import { HUNGER_DRAIN, type ModifierId, type TrailId } from "./meta";
 import type { Carry, Coffin, Enemy, FloorEvent, Lever, Pickup, PickupType, PlayerStats, Spawner, Trap, Vec, World } from "./types";
 
 /** The live floor. Reassigned by newFloor(); other modules read it through this live binding. */
@@ -26,7 +27,18 @@ export const settings = {
   runSeed: 0,
   /** Set while playing a daily or weekly challenge (always from floor 1). */
   challenge: null as Challenge | null,
+  /** Opt-in starting modifier for this run (never set in challenge runs). */
+  modifier: null as ModifierId | null,
+  /** Cosmetic player trail; no effect on play. */
+  trail: null as TrailId | null,
 };
+
+/** A fresh run's stats: the class's base stats, adjusted only by the run's (handicap) modifier. */
+function freshStats(): PlayerStats {
+  const st = baseStats(settings.cls);
+  if (settings.modifier === "hunger") st.drain *= HUNGER_DRAIN;
+  return st;
+}
 
 /** Fresh per-run stats for a class: its base stats plus upgrade-only defaults. */
 export const baseStats = (cls: ClassId): PlayerStats => ({ ...CLASSES[cls], food: 100, drain: 1, split: 0, pierce: 0, blast: 48, bounces: 1 });
@@ -109,9 +121,9 @@ export function newFloor(carry?: Carry): World {
     p: {
       x: start.x, y: start.y, r: 11,
       hp: carry ? carry.hp : cls.hp, maxHp: cls.hp, cls,
-      st: carry ? carry.st : baseStats(settings.cls),
+      st: carry ? carry.st : freshStats(),
       face: { x: 1, y: 0 }, cd: 0, keys: 0,
-      potions: carry ? carry.potions : 1, score: carry ? carry.score : 0,
+      potions: carry ? carry.potions : settings.modifier === "emptyFlask" ? 0 : 1, score: carry ? carry.score : 0,
       level: carry ? carry.level : 1, xp: carry ? carry.xp : 0, ups: carry ? carry.ups : {},
       hurt: 0, blink: 0, slowF: 1, cloudT: 0, poolT: 0,
       abilityCd: 0, guardT: 0, dashT: 0,

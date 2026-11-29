@@ -1,5 +1,6 @@
 /** Local run history and high scores. Every read tolerates missing, unavailable or corrupted storage. */
 import { CLASS_ORDER, type ClassId } from "./constants";
+import { MODIFIERS, type ModifierId } from "./meta";
 
 export interface RunSummary {
   endedAt: number;
@@ -14,6 +15,8 @@ export interface RunSummary {
   reason: "death" | "victory";
   /** Challenge label ("Daily", "Weekly") for challenge runs. */
   challenge?: string;
+  /** The opt-in starting modifier the run was played with. */
+  modifier?: ModifierId;
 }
 
 interface RunStorage {
@@ -44,6 +47,7 @@ function isRun(value: unknown): value is RunSummary {
     isCount(value.level) && value.level > 0 && isClass(value.cls) &&
     (value.reason === "death" || value.reason === "victory") &&
     (value.challenge === undefined || (typeof value.challenge === "string" && value.challenge.length <= 32)) &&
+    (value.modifier === undefined || (typeof value.modifier === "string" && value.modifier in MODIFIERS)) &&
     upgrades.length <= 100 && upgrades.every(([id, rank]) => id.length > 0 && id.length <= 64 && isCount(rank) && rank > 0);
 }
 

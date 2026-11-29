@@ -53,13 +53,13 @@ describe("input preferences", () => {
     expect(world.p.face).toEqual({ x: 1, y: 0 });
   });
 
-  it("reduces potion flashes without changing their effects", () => {
+  it("suppresses potion flashes under reduced motion without changing their effects", () => {
     const world = combatFloor(1);
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
     gameSettings.reducedEffects = true;
     world.enemies = [enemy(world.p.x + 10, world.p.y)];
     usePotion();
-    expect(world.flash).toBe(0.2);
+    expect(world.flash).toBe(0);
     expect(world.enemies[0].dead).toBe(true);
     expect(world.p.potions).toBe(0);
   });

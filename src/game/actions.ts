@@ -1,4 +1,4 @@
-import { C, T, reducedMotion } from "./constants";
+import { C, T, reducedFlashing } from "./constants";
 import { mobHealth } from "./difficulty";
 import { pop, say, sayOnce } from "./narrator";
 import { gainXp } from "./progression";
@@ -97,7 +97,7 @@ export function usePotion() {
   p.potions--;
   S.feedback.potions++;
   if (p.ups.alchemist) p.abilityCd = 0;
-  S.flash = reducedMotion() ? 0.2 : 0.45;
+  S.flash = reducedFlashing() ? 0 : 0.45;
   const radius = POTION_RADIUS * (p.ups.alchemist ? 0.75 : 1);
   const inRange = (x: number, y: number) => Math.hypot(x - p.x, y - p.y) < radius;
   let n = 0, reaper = false, bossKilled = false, bossHit = false;
@@ -122,7 +122,7 @@ export function usePotion() {
 
 /** A shot potion on the floor goes off in a smaller radius. */
 export function blast(x: number, y: number) {
-  S.flash = reducedMotion() ? 0.12 : 0.25;
+  S.flash = reducedFlashing() ? 0 : 0.25;
   for (const e of S.enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < SHOT_POTION_RADIUS) {
     if (e.type === "boss") {
       e.hp -= 15; e.hit = 0.12;
