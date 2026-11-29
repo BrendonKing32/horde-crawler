@@ -19,11 +19,16 @@
       <span class="stat"><span class="lbl">Ability</span><b id="ab">Bulwark ready</b></span>
       <span class="stat"><span class="lbl">Time</span><b id="tm">0:00</b></span>
     </div>
+    <div class="objectives"><span><span class="lbl">Objective</span> <b id="objective">No active objective</b></span><span id="gateStatus"></span><span id="championStatus"></span></div>
     <button class="go pause" id="bPause" type="button" hidden aria-controls="ovPause">Pause</button>
     <span class="keyhint">Move <kbd>WASD</kbd> · Aim with mouse · Fire <kbd>Space</kbd> · Ability <kbd>E</kbd> · Potion <kbd>K</kbd> · Pause <kbd>P</kbd> / <kbd>Esc</kbd></span>
   </div>
   <div class="stage" id="stage" tabindex="-1" role="region" aria-label="Dungeon game">
     <canvas id="cv"></canvas>
+    <div class="map" aria-label="Floor map">
+      <canvas id="minimap" width="198" height="144" aria-label="Floor map: player, gates, levers, keys, vault doors, exit and champion"></canvas>
+      <div class="map-legend">@ you · G1–3/L1–3 matching gates/levers · K key · D door · X exit · B champion</div>
+    </div>
     <div class="say" id="say" aria-live="polite"></div>
     <div class="tutorial" id="tutorial" role="status" hidden></div>
     <div class="joyhint">Drag left to move · right to aim</div>

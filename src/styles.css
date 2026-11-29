@@ -31,9 +31,14 @@ body{height:100%;background:var(--void);color:var(--ink);font-family:var(--mono)
 .stat{display:flex;gap:6px;align-items:baseline}
 .stat b{font-weight:600;color:var(--ink)}
 .stat.key b{color:var(--gold)} .stat.pot b{color:var(--mana)}
+.objectives{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 16px;line-height:1.35}
+.objectives b{color:var(--ink)} #gateStatus,#championStatus{color:var(--dim)}
 .stage{position:relative;flex:1;min-height:0;border:1px solid var(--edge);border-radius:6px;overflow:hidden;
   touch-action:none;user-select:none;-webkit-user-select:none;background:var(--void)}
 canvas{display:block;width:100%;height:100%}
+.map{position:absolute;top:8px;right:8px;width:min(206px,42%);padding:4px;background:rgba(11,13,18,.88);border:1px solid var(--edge);pointer-events:none}
+.map canvas{width:100%;height:auto;image-rendering:pixelated}
+.map-legend{font-size:10px;line-height:1.25;color:var(--ink)}
 .say{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 32px);
   font-family:var(--display);font-size:18px;color:var(--ink);text-align:center;text-wrap:balance;
   text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);opacity:0;transition:opacity .25s;pointer-events:none}
@@ -111,3 +116,5 @@ kbd{font-family:var(--mono);border:1px solid var(--edge);border-bottom-width:2px
 .history ol:empty{display:none}
 @media (prefers-reduced-motion:reduce){.say,.bar i,.xpbar i{transition:none}}
 :root.reduced-effects .say,:root.reduced-effects .bar i,:root.reduced-effects .xpbar i{transition:none}
+/* phones: a smaller map without its legend, and the narrator line kept clear of it */
+@media (max-width:640px){.map{width:36%}.map-legend{display:none}.say{left:12px;transform:none;max-width:calc(64% - 28px);text-align:left;font-size:16px}}

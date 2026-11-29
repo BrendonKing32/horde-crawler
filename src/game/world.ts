@@ -70,4 +70,20 @@ export function openDoor(x: number, y: number) {
   }
 }
 
+/** Floor serial, bumped by newFloor; lets per-floor caches tell floors apart. */
+let floorSerial = 0, floorOf: object | null = null;
+
+/**
+ * Cheap signature of everything that can change which tiles are passable or which keys remain:
+ * a new floor, keys held (doors open by spending them), levers pulled (gates), hidden passages revealed
+ * and keys picked up. Doesn't touch the grid itself, so it's safe to call every frame.
+ */
+export function gridVersion(): string {
+  if (floorOf !== S) { floorOf = S; floorSerial++; }
+  let levers = 0, keys = 0;
+  for (const l of S.levers) if (l.on) levers |= 1 << l.id;
+  for (const k of S.pickups) if (k.alive && k.type === "K") keys++;
+  return `${floorSerial}:${S.p.keys}:${levers}:${S.hidden.size}:${keys}`;
+}
+
 export const tileAt = (x: number, y: number): [number, number] => [Math.floor(x / T), Math.floor(y / T)];
