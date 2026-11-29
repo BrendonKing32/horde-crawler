@@ -51,7 +51,7 @@ export function endRun(won: boolean) {
   $("rLvl").textContent = String(S.p.level);
   const f = S.feedback;
   const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
-  $("rRecap").textContent = `Opened ${count(f.gates, "gate")} and found ${count(f.keys, "key")}. Ate ${f.food} food (${f.foodLost} shot); used ${count(f.potions, "potion")}, stopped ${count(f.reapers, "reaper")}, and defeated ${count(f.bosses, "champion")}.`;
+  $("rRecap").textContent = `Opened ${count(f.gates, "gate")} and found ${count(f.keys, "key")}. Ate ${f.food} food${f.foodLost ? ` and shot ${f.foodLost}` : ""}; used ${count(f.potions, "potion")}, stopped ${count(f.reapers, "reaper")}, and defeated ${count(f.bosses, "champion")}.`;
   resetTutorial();
   $("ovEnd").hidden = false;
   $("goAgain").focus();

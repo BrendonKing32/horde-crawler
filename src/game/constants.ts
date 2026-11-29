@@ -9,6 +9,9 @@ export const C = {
 } as const;
 export type ColorName = keyof typeof C;
 
+/** Low / critical health thresholds shared by the HUD and narrator warnings. */
+export const HP_LOW = 150, HP_CRIT = 100;
+
 export const DISPLAY_FONT = '"Pixelify Sans","Courier New",monospace';
 
 /** Gate/lever pair colours, indexed by gate number (a/x, b/y, c/z). */

@@ -161,7 +161,7 @@ function reaper(e: Enemy, c: Ctx) {
   if (!e.awake) {
     if (c.d >= 8 * T) return;
     e.awake = true;
-    sayOnce("reaper", S.area.style === "bone" ? "Reaper through walls! Press K or POT nearby; shots won't hurt it." : "Reaper awake! Press K or POT nearby; shots won't hurt it.");
+    sayOnce("reaper", S.area.style === "bone" ? "Death walks through walls here." : "Death is awake.");
   }
   if (S.area.style === "bone") {
     e.x = Math.max(T, Math.min(S.mw - T, e.x + c.ux * c.sp * 0.85));

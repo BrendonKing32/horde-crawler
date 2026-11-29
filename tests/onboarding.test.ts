@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { killEnemy, usePotion } from "../src/game/actions";
+import { hurt, killEnemy, usePotion } from "../src/game/actions";
 import { T } from "../src/game/constants";
 import { endRun, nextFloor, startRun } from "../src/game/flow";
 import { input } from "../src/game/input";
-import { say, tickNarrator, tutorial } from "../src/game/narrator";
+import { forgetTips, say, tickNarrator, tipSeen, tutorial } from "../src/game/narrator";
 import { S, settings } from "../src/game/state";
 import { update } from "../src/game/update";
 
@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   settings.startDepth = 1;
+  forgetTips();
 });
 
 afterEach(() => {
@@ -45,7 +46,19 @@ describe("progressive guidance", () => {
     tickNarrator(5);
     expect(elements.get("tutorial")?.hidden).toBe(true);
     startRun();
-    expect(S.feedback.tips.gate).toBeUndefined();
+    expect(elements.get("tutorial")?.hidden).toBe(true);
+    expect(S.feedback.tipQueue).toEqual([]);
+  });
+
+  it("only shows tips on the first run until they are forgotten", () => {
+    startRun();
+    expect(elements.get("tutorial")?.textContent).toContain("Move");
+    endRun(false);
+    startRun();
+    expect(elements.get("tutorial")?.hidden).toBe(true);
+    expect(tipSeen("move")).toBe(true);
+    forgetTips();
+    startRun();
     expect(elements.get("tutorial")?.textContent).toContain("Move");
   });
 
@@ -63,7 +76,7 @@ describe("progressive guidance", () => {
     input.keys.add("d");
     update(0);
     expect(S.state).toBe("play");
-    expect(S.feedback.tips).toMatchObject({ move: true, fire: true, gate: true, coffin: true, food: true, key: true, potion: true, reaper: true });
+    for (const key of ["move", "fire", "gate", "coffin", "food", "key", "potion", "reaper"]) expect(tipSeen(key), key).toBe(true);
     expect(elements.get("say")?.textContent).toContain("Critical health");
   });
 
@@ -72,7 +85,7 @@ describe("progressive guidance", () => {
     startRun();
     nextFloor();
     expect(S.depth).toBe(5);
-    expect(S.feedback.tips.boss).toBe(true);
+    expect(tipSeen("boss")).toBe(true);
     const p = S.p;
     S.coffins = []; S.gens = [];
     S.enemies = [
@@ -84,7 +97,7 @@ describe("progressive guidance", () => {
     S.feedback.food = 2; S.feedback.foodLost = 1; S.feedback.keys = 1; S.feedback.gates = 1;
     endRun(true);
     expect(S.state).toBe("over");
-    expect(elements.get("rRecap")?.textContent).toBe("Opened 1 gate and found 1 key. Ate 2 food (1 shot); used 1 potion, stopped 1 reaper, and defeated 1 champion.");
+    expect(elements.get("rRecap")?.textContent).toBe("Opened 1 gate and found 1 key. Ate 2 food and shot 1; used 1 potion, stopped 1 reaper, and defeated 1 champion.");
     expect(elements.get("tutorial")?.hidden).toBe(true);
   });
 
@@ -106,5 +119,18 @@ describe("progressive guidance", () => {
     expect(S.feedback).toMatchObject({ food: 1, foodLost: 1, keys: 1, gates: 1 });
     nextFloor();
     expect(S.feedback).toMatchObject({ food: 1, foodLost: 1, keys: 1, gates: 1 });
+  });
+
+  it("merges hits close together into one damage label and only labels notable kills", () => {
+    startRun();
+    const p = S.p;
+    p.dashT = 0; p.guardT = 0; p.st.armor = 1;
+    S.pops = [];
+    hurt(10); hurt(5);
+    expect(S.pops.map((q) => q.text)).toEqual(["-15 health"]);
+    S.enemies = Array.from({ length: 5 }, () => ({ type: "grunt" as const, x: p.x, y: p.y, r: 12, hp: 1, speed: 0, cd: 10, side: 1, dead: false }));
+    S.enemies.push({ type: "reaper", x: p.x, y: p.y, r: 12, hp: Infinity, speed: 0, cd: 10, side: 1, dead: false });
+    S.enemies.forEach(killEnemy);
+    expect(S.pops.map((q) => q.text)).toEqual(["-15 health", "reaper defeated +250"]);
   });
 });
