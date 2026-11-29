@@ -62,7 +62,7 @@ describe("floor event placement", () => {
     expect(placed).toBeGreaterThan(60);
     expect(placed).toBeLessThan(140);
     expect(kinds.size).toBe(EVENT_KINDS.length);
-  });
+  }, 30_000); // builds 200 floors; like the generator suite, it can pass 5s on a loaded CI runner
 
   it("is deterministic for a seed and leaves tents intact", () => {
     for (const depth of [3, 22, 47]) {
