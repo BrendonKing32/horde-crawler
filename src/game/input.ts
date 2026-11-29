@@ -46,6 +46,7 @@ export function bindInput(stage: HTMLElement, hooks: InputHooks) {
     const k = e.key.toLowerCase();
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && hooks.isPlaying()) e.preventDefault();
     if (hooks.onKey(k, e.repeat)) { e.preventDefault(); return; }
+    if (e.repeat && !input.keys.has(k)) { e.preventDefault(); return; }
     if (hooks.isPlaying()) input.keys.add(k);
     if (hooks.isPlaying() && (k === "k" || k === "q") && !e.repeat) input.potionReq = true;
     if (hooks.isPlaying() && k === "e" && !e.repeat) input.abilityReq = true;

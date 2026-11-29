@@ -4,7 +4,7 @@ import { AREAS, T } from "../src/game/constants";
 import { updateEnemies } from "../src/game/enemies";
 import { updateHazards } from "../src/game/hazards";
 import { pauseRun, resumeRun } from "../src/game/flow";
-import { input } from "../src/game/input";
+import { bindInput, input, releaseInput } from "../src/game/input";
 import { eligibleUpgrades, UPGRADES } from "../src/game/progression";
 import type { Enemy, GameState } from "../src/game/types";
 import { update } from "../src/game/update";
@@ -148,6 +148,33 @@ describe("run pause", () => {
     expect(world.state).toBe("play");
     expect(elements.ovPause.hidden).toBe(true);
     expect(elements.stage.focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it("requires fresh key presses after pause and suppresses repeated button activation", () => {
+    const world = combatFloor(1);
+    const handlers = new Map<string, (event: KeyboardEvent) => void>();
+    vi.stubGlobal("addEventListener", (type: string, handler: (event: KeyboardEvent) => void) => handlers.set(type, handler));
+    const element = { addEventListener: vi.fn(), classList: { remove: vi.fn() } };
+    vi.stubGlobal("document", { getElementById: () => element });
+    bindInput(element as unknown as HTMLElement, { isPlaying: () => world.state === "play", onKey: () => false });
+    const keydown = (key: string, repeat = false) => {
+      const event = { key, repeat, preventDefault: vi.fn() };
+      handlers.get("keydown")!(event as unknown as KeyboardEvent);
+      return event;
+    };
+    keydown("d");
+    keydown(" ");
+    setPaused(true);
+    releaseInput();
+    expect(keydown("Enter", true).preventDefault).toHaveBeenCalled();
+    setPaused(false);
+    expect(keydown("d", true).preventDefault).toHaveBeenCalled();
+    expect(keydown(" ", true).preventDefault).toHaveBeenCalled();
+    expect(input.keys.size).toBe(0);
+    keydown("d");
+    expect(input.keys.has("d")).toBe(true);
+    keydown("d", true);
+    expect(input.keys.has("d")).toBe(true);
   });
 });
 
