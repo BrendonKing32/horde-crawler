@@ -1,6 +1,6 @@
 import "./styles.css";
 import { $ } from "./game/dom";
-import { bindScreens, pickClass } from "./game/flow";
+import { bindScreens, pauseRun, pickClass, resumeRun } from "./game/flow";
 import { hud } from "./game/hud";
 import { bindInput } from "./game/input";
 import { chooseUpgrade } from "./game/progression";
@@ -12,8 +12,17 @@ const stage = $("stage");
 initCanvas($<HTMLCanvasElement>("cv"));
 bindScreens();
 bindInput(stage, {
-  isPlaying: () => S.state === "play",
-  onKey: (k) => {
+  isPlaying: () => S.state === "play" && !document.hidden,
+  onKey: (k, repeat) => {
+    if (document.hidden) return false;
+    if (k === "escape" || k === "p") {
+      if (!repeat) {
+        if (S.state === "play") pauseRun();
+        else if (S.state === "paused") resumeRun();
+      }
+      return true;
+    }
+    if (S.state === "paused" && k === "tab") { $("goResume").focus(); return true; }
     if (S.state === "levelup" && ["1", "2", "3"].includes(k)) { chooseUpgrade(Number(k) - 1); return true; }
     if (S.state !== "play" && !$("ovStart").hidden) {
       if (k === "1") pickClass("warden");
@@ -26,13 +35,24 @@ bindInput(stage, {
 // a floor renders behind the start screen
 newFloor();
 
-let prev = performance.now();
+let prev: number | null = null;
+document.addEventListener("visibilitychange", () => {
+  prev = null;
+  if (document.hidden) pauseRun();
+  else if (S.state === "paused") $("goResume").focus();
+});
+
+addEventListener("blur", pauseRun);
+
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - prev) / 1000);
-  prev = now;
-  if (S.state === "play" && !document.hidden) update(dt);
+  if (S.state === "play" && !document.hidden) {
+    const dt = prev === null ? 0 : Math.min(0.05, (now - prev) / 1000);
+    prev = now;
+    update(dt);
+  } else prev = null;
   render();
   hud();
+  $("bPause").hidden = S.state !== "play";
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

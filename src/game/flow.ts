@@ -1,8 +1,22 @@
 import type { ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
-import { releaseTouch } from "./input";
+import { releaseInput, releaseTouch } from "./input";
 import { say } from "./narrator";
-import { S, newFloor, settings } from "./state";
+import { S, newFloor, setPaused, settings } from "./state";
+
+export function pauseRun() {
+  if (!setPaused(true)) return;
+  releaseInput();
+  $("ovPause").hidden = false;
+  if (!document.hidden) $("goResume").focus();
+}
+
+export function resumeRun() {
+  if (S.state !== "paused" || document.hidden || !setPaused(false)) return;
+  releaseTouch();
+  $("ovPause").hidden = true;
+  $("stage").focus({ preventScroll: true });
+}
 
 export function startRun() {
   releaseTouch();
@@ -56,6 +70,8 @@ export function pickClass(c: ClassId) {
 
 /** Wire the start and end screens. */
 export function bindScreens() {
+  $("bPause").addEventListener("click", pauseRun);
+  $("goResume").addEventListener("click", resumeRun);
   const chips = [...document.querySelectorAll<HTMLButtonElement>(".chip")];
   for (const b of chips) b.addEventListener("click", () => {
     settings.startDepth = Number(b.dataset.depth);
