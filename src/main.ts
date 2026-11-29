@@ -8,11 +8,13 @@ import { chooseUpgrade } from "./game/progression";
 import { initCanvas, initMinimap, render } from "./game/render";
 import { S, newFloor } from "./game/state";
 import { update } from "./game/update";
+import { initPwa } from "./pwa";
 
 const stage = $("stage");
 initCanvas($<HTMLCanvasElement>("cv"));
 initMinimap($<HTMLCanvasElement>("minimap"));
 bindScreens();
+initPwa();
 bindInput(stage, {
   isPlaying: () => S.state === "play" && !document.hidden,
   onKey: (k, repeat) => {
