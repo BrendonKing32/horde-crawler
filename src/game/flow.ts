@@ -2,11 +2,13 @@ import {
   challengeFor, parseSeed, readBoard, readLastSeed, recordEntry, safeStore, seedLink, writeLastSeed,
   type BoardEntry, type ChallengeKind,
 } from "./challenge";
+import { applyMetaToRun, bindAchievements, recordRunMeta } from "./achievements-ui";
 import { BOSS_TIP, type ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
 import { releaseInput, releaseTouch } from "./input";
 import { resetTutorial, say, tutorial } from "./narrator";
 import { buildName, upgradeById } from "./progression";
+import { MODIFIERS } from "./meta";
 import { gameSettings, saveSettings, type GameSettings } from "./settings";
 import { S, newFloor, setPaused, settings } from "./state";
 import { loadClass, loadRuns, saveClass, saveRun, type RunSummary } from "./storage";
@@ -32,6 +34,7 @@ export function startRun() {
   releaseTouch();
   settings.challenge = runKind ? challengeFor(runKind) : null;
   settings.seed = parseSeed($<HTMLInputElement>("seedIn").value);
+  applyMetaToRun();
   newFloor();
   // challenge seeds stay out of "Replay last": that button is for free runs
   if (!settings.challenge) writeLastSeed(safeStore(), settings.runSeed);
@@ -42,6 +45,7 @@ export function startRun() {
   $("ovEnd").hidden = true;
   const c = settings.challenge;
   if (c) say(`${c.label} challenge. Everyone gets the same floors.`);
+  else if (settings.modifier) say(`${MODIFIERS[settings.modifier].name}: ${MODIFIERS[settings.modifier].desc}`);
   else say(S.depth > 1 ? `Floor ${S.depth}: ${S.area.name}.` : "Health drains every second. Keep moving.");
   tutorial("move", "Move with WASD or arrows, or drag the left side on touch.");
   if (S.bossFloor) tutorial("boss", BOSS_TIP);
@@ -80,6 +84,11 @@ export function endRun(won: boolean) {
     endedAt: Date.now(), score: S.p.score, floor: S.depth, time: S.time, kills: S.kills,
     spawners: S.smashed, level: S.p.level, cls: settings.cls, upgrades: { ...S.p.ups },
     reason: won ? "victory" : "death", ...(settings.challenge ? { challenge: settings.challenge.label } : {}),
+    ...(settings.modifier ? { modifier: settings.modifier } : {}),
+  });
+  const earned = recordRunMeta({
+    depth: S.depth, cls: settings.cls, bosses: S.feedback.bosses, build: buildName(S.p.ups),
+    challenge: !!settings.challenge, modifier: settings.modifier,
   });
   S.state = "over";
   releaseTouch();
@@ -105,6 +114,9 @@ export function endRun(won: boolean) {
   $("rRecap").textContent = `Opened ${count(f.gates, "gate")} and found ${count(f.keys, "key")}. Ate ${f.food} food${f.foodLost ? ` and shot ${f.foodLost}` : ""}; used ${count(f.potions, "potion")}, stopped ${count(f.reapers, "reaper")}, and defeated ${count(f.bosses, "champion")}.`;
   resetTutorial();
   $("saveNotice").hidden = saved;
+  const got = $("eAch");
+  got.hidden = !earned.length;
+  got.textContent = `Achievement${earned.length === 1 ? "" : "s"} earned: ${earned.join(", ")}.`;
   $("ovEnd").hidden = false;
   $("goAgain").focus();
 }
@@ -169,7 +181,8 @@ function renderRuns(id: string, runs: RunSummary[]) {
   for (const run of runs) {
     const item = document.createElement("li"), heading = document.createElement("b");
     const details = document.createElement("span"), build = document.createElement("span");
-    heading.textContent = `${run.score} points · floor ${run.floor} · ${run.cls[0].toUpperCase()}${run.cls.slice(1)}${run.challenge ? ` · ${run.challenge}` : ""}`;
+    const mod = run.modifier ? ` · ${MODIFIERS[run.modifier].name}` : "";
+    heading.textContent = `${run.score} points · floor ${run.floor} · ${run.cls[0].toUpperCase()}${run.cls.slice(1)}${run.challenge ? ` · ${run.challenge}` : ""}${mod}`;
     details.textContent = `${run.reason === "victory" ? "Victory" : "Out of health"} · ${fmtTime(run.time)} · ${run.kills} kills · ${run.spawners} spawners · level ${run.level} · ${new Date(run.endedAt).toLocaleDateString()}`;
     const names = Object.entries(run.upgrades).map(([id, rank]) => `${upgradeById(id)?.name ?? id} ×${rank}`);
     build.textContent = `${buildName(run.upgrades)} · upgrades: ${names.length ? names.join(", ") : "none"}`;
@@ -247,6 +260,7 @@ export function bindScreens() {
   });
   bindTestAreas();
   bindHistory();
+  bindAchievements();
   const storedClass = loadClass();
   if (storedClass) pickClass(storedClass);
   document.querySelectorAll<HTMLElement>(".cls[data-cls]").forEach((b) => b.addEventListener("click", () => pickClass(b.dataset.cls as ClassId)));

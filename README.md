@@ -27,6 +27,8 @@ For local area testing, run `npm run dev`, choose an area from the **Testing: st
 The start screen's settings are saved locally across reloads and runs: reduced effects, aim style, and touch sensitivity can be adjusted there. Reduced effects also respects the system reduced-motion preference. The sound setting is saved for future audio; the game currently has no sound.
 Finished runs (out of health, or ending the run after a champion) are saved in this browser. Open **Run history** on the start or end screen to see the latest 50 runs and the top 10 scores. Ties keep their original order. History and your last class choice are local to the device and may be lost if browser storage is cleared or unavailable.
 
+**Achievements** (start or end screen) lists 16 achievements for floors, champions, areas, classes, builds and challenges, each with its rule shown up front. Some unlock a cosmetic player trail or an opt-in starting modifier (Hunger: faster health drain; Empty flask: no starting potion). Rewards never raise combat stats, so a fresh profile plays exactly like everyone else, and modifiers are ignored in daily and weekly challenges. The same screen can copy a text backup of your settings, run history and achievements, and restore one on another device.
+
 ### Seeds and challenges
 
 Every run has a seed, shown on the pause and run-end screens with a **Copy link** button. The same seed always builds the same floors. Type a seed (a number, or any text) on the start screen, click **Replay last** (your last free run; challenge seeds aren't offered there), or open a link with `?seed=1234` to replay one.

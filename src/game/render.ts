@@ -5,7 +5,8 @@ import { inView } from "./actions";
 import { input } from "./input";
 import { blackoutRadii } from "./lighting";
 import { highTide, inAstralBeam } from "./area-mechanics";
-import { S } from "./state";
+import { TRAILS } from "./meta";
+import { S, settings } from "./state";
 import type { Enemy, Player } from "./types";
 import { gridVersion } from "./world";
 
@@ -595,7 +596,28 @@ function drawProjectiles(now: number) {
   }
 }
 
+/** Recent player positions for the cosmetic trail; cleared when the floor changes. */
+const trail: { x: number; y: number }[] = [];
+let trailFloor: object | null = null;
+
+/** Cosmetic only. Not drawn under reduced effects, since it is motion that carries no information. */
+function drawTrail(p: Player) {
+  if (trailFloor !== S) { trailFloor = S; trail.length = 0; }
+  const t = settings.trail;
+  if (!t || reduce) { trail.length = 0; return; }
+  const last = trail[trail.length - 1];
+  if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 6) { trail.push({ x: p.x, y: p.y }); if (trail.length > 12) trail.shift(); }
+  ctx.fillStyle = TRAILS[t].color;
+  for (let i = 0; i < trail.length - 1; i++) {
+    const k = (i + 1) / trail.length;
+    ctx.globalAlpha = 0.35 * k;
+    ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, 3 + 4 * k, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawPlayer(p: Player) {
+  drawTrail(p);
   ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 10, 4, 0, 0, 7); ctx.fill();
   ctx.fillStyle = p.blink > 0 ? C.ink : C[p.cls.color];
   ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();

@@ -106,7 +106,8 @@
           <dt>Potion</dt><dd><kbd>K</kbd> · POT button (blasts nearby enemies)</dd>
           <dt>Pause</dt><dd><kbd>P</kbd> or <kbd>Esc</kbd> · Pause button</dd>
         </dl>
-        <div class="row"><button class="go" id="goStart" type="button">Start run</button><button class="go alt" id="startHistory" type="button">Run history</button></div>
+        <p class="modline" id="modLine" hidden></p>
+        <div class="row"><button class="go" id="goStart" type="button">Start run</button><button class="go alt" id="startHistory" type="button">Run history</button><button class="go alt" id="startAch" type="button">Achievements</button></div>
       </div>
     </div>
     <div class="ov" id="ovPause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
@@ -149,8 +150,31 @@
         <p id="rRecap"></p>
         <p class="seedline">Seed <b id="eSeed">0</b> <button class="chip copy" type="button" data-copy="eSeed">Copy link</button></p>
         <p id="eChallenge" hidden></p>
+        <p id="eAch" class="ach-earned" hidden></p>
         <p id="saveNotice" hidden>Run could not be saved on this device.</p>
-        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button><button class="go alt" id="endHistory" type="button">Run history</button></div>
+        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button><button class="go alt" id="endHistory" type="button">Run history</button><button class="go alt" id="endAch" type="button">Achievements</button></div>
+      </div>
+    </div>
+    <div class="ov" id="ovAch" hidden>
+      <div class="card history ach" role="dialog" aria-modal="true" aria-labelledby="achTitle">
+        <span class="tag">Saved on this device</span>
+        <h2 id="achTitle">Achievements</h2>
+        <p id="achCount"></p>
+        <ul id="achList"></ul>
+        <section>
+          <h3>Rewards</h3>
+          <p class="hint">Rewards are cosmetic or make runs harder. None of them change combat stats.</p>
+          <label for="achTrail">Player trail <select id="achTrail"></select></label>
+          <label for="achModifier">Starting modifier <select id="achModifier"></select></label>
+        </section>
+        <section>
+          <h3>Backup</h3>
+          <p class="hint">Copy your settings, run history and achievements as text, or paste a backup to restore it.</p>
+          <textarea id="backupText" rows="3" spellcheck="false" aria-label="Backup text"></textarea>
+          <div class="row"><button class="chip" id="backupExport" type="button">Copy backup</button><button class="chip" id="backupImport" type="button">Restore backup</button></div>
+          <p id="backupStatus" class="hint" role="status"></p>
+        </section>
+        <button class="go alt" id="closeAch" type="button">Back</button>
       </div>
     </div>
     <div class="ov" id="ovHistory" hidden>

@@ -110,6 +110,14 @@ kbd{font-family:var(--mono);border:1px solid var(--edge);border-bottom-width:2px
 .history{max-width:620px;touch-action:pan-y}
 .history h3{margin:0 0 8px;font-family:var(--display);font-size:20px;color:var(--gold)}
 .history ol{margin:0;padding-left:28px;display:grid;gap:8px}
+.ach ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.ach li{padding:8px;background:var(--stone-2);border-radius:4px;font-size:12px;line-height:1.5;border-left:3px solid var(--edge)}
+.ach li.got{border-left-color:var(--gold)} .ach li.got b{color:var(--gold)} .ach li:not(.got) b{color:var(--dim)}
+.ach label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+.ach select,.ach textarea{font:inherit;font-size:12px;background:var(--stone-2);color:var(--ink);border:1px solid var(--edge);border-radius:4px;padding:4px}
+.ach select{max-width:100%}
+.ach textarea{width:100%;box-sizing:border-box;resize:vertical}
+.modline,.ach-earned{color:var(--gold);font-size:12px;margin:0}
 .history li{padding:8px;background:var(--stone-2);border-radius:4px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .history li b{color:var(--torch)}
 .history li span{display:block;color:var(--dim)}
