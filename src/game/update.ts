@@ -1,16 +1,18 @@
 import { GATES } from "../gen/generator";
 import { C, HP_CRIT, HP_LOW, PAIR, T } from "./constants";
+import { updateMines, useAbility } from "./abilities";
 import { blast, hitCoffin, hitGen, hurt, killEnemy, spawnFrom, usePotion } from "./actions";
 import { updateEnemies } from "./enemies";
+import { EVENT_COST, updateEvent } from "./floor-events";
 import { bossClear, nextFloor, endRun } from "./flow";
 import { updateHazards } from "./hazards";
 import { input, touchAim, touchRadius } from "./input";
-import { pop, say, sayOnce, tickNarrator, tipSeen, tutorial } from "./narrator";
+import { BOSS_TIP, pop, say, sayOnce, tickNarrator, tipSeen, tutorial } from "./narrator";
 import { openLevelUp } from "./progression";
 import { gameSettings } from "./settings";
 import { S } from "./state";
 import type { Shot } from "./types";
-import { move, movePlayer, solidAt } from "./world";
+import { movePlayer, solidAt } from "./world";
 
 /** Advance the game by dt seconds only during active play. */
 export function update(dt: number) {
@@ -26,11 +28,13 @@ export function update(dt: number) {
   updatePlayer(dt);
   encounterTips();
   updateShots(dt);
+  updateMines(dt);
   for (const c of S.coffins) c.hit = Math.max(0, c.hit - dt);
   updateSpawners(dt);
   updateEnemies(dt);
   updateHazards(dt);
   updateLeversAndPickups();
+  updateEvent();
   healthWarnings();
   updateEffects(dt);
 
@@ -71,19 +75,7 @@ function updatePlayer(dt: number) {
   p.dashT = Math.max(0, p.dashT - dt);
   if (input.abilityReq) {
     input.abilityReq = false;
-    if (p.abilityCd <= 0) {
-      p.abilityCd = p.cls.color === "torch" ? 7 : 5;
-      if (p.cls.color === "torch") {
-        p.guardT = 1.8;
-        say("Bulwark. Monster hits are halved.");
-      } else {
-        for (let step = 0; step < 8; step++)
-          if (!move(p, p.face.x * 14, p.face.y * 14)) break;
-        p.dashT = 0.45;
-        S.booms.push({ x: p.x, y: p.y, t: 0.25 });
-        say("Quickstep. You dodge monster hits briefly.");
-      }
-    }
+    useAbility(p);
   }
   p.cd -= dt;
   const firing = k.has(" ") || k.has("j") || input.fireTouch || input.fireMouse;
@@ -94,7 +86,7 @@ function updatePlayer(dt: number) {
     for (let i = -s.split; i <= s.split; i++) {
       const a = base + i * 0.16, cx = Math.cos(a), cy = Math.sin(a);
       const style = p.ups.explosive ? "explosive" : p.ups.ricochet ? "ricochet" : undefined;
-      S.shots.push({ x: p.x + cx * 13, y: p.y + cy * 13, vx: cx * s.shotSpeed, vy: cy * s.shotSpeed, life: s.life, dmg: s.dmg * (style === "ricochet" ? 0.75 : 1), pierce: s.pierce, hits: new Set(), style, bounces: style === "ricochet" ? 1 : 0 });
+      S.shots.push({ x: p.x + cx * 13, y: p.y + cy * 13, vx: cx * s.shotSpeed, vy: cy * s.shotSpeed, life: s.life, dmg: s.dmg * (style === "ricochet" ? 0.75 : 1), pierce: s.pierce, hits: new Set(), style, bounces: style === "ricochet" ? s.bounces : 0 });
     }
   }
   if (input.potionReq) { input.potionReq = false; usePotion(); }
@@ -128,7 +120,7 @@ function encounterTips() {
   if (S.enemies.some((e) => !e.dead && e.type === "reaper" && near(e.x, e.y, 10 * T)))
     tutorial("reaper", "Reapers ignore shots and drain health. Press K or POT when one is near.");
   if (S.enemies.some((e) => !e.dead && e.type === "boss" && near(e.x, e.y, 12 * T)))
-    tutorial("boss", "Champion ahead: dodge its charge and defeat it to unlock the exit.");
+    tutorial("boss", BOSS_TIP);
 }
 
 function updateShots(dt: number) {
@@ -213,7 +205,7 @@ function hitShot(s: Shot) {
 }
 
 function explodeShot(s: Shot) {
-  const radius = 48;
+  const radius = S.p.st.blast;
   S.booms.push({ x: s.x, y: s.y, t: 0.25 });
   for (const e of S.enemies) {
     if (e.dead || e.under || e.type === "reaper" || Math.hypot(e.x - s.x, e.y - s.y) >= radius + e.r) continue;
@@ -236,7 +228,7 @@ function updateSpawners(dt: number) {
     g.hit = Math.max(0, g.hit - dt);
     g.t -= dt;
     if (g.t > 0) continue;
-    g.t = (2.8 - g.tier * 0.5) * 0.65 * (0.7 + Math.random() * 0.6) * (S.area.style === "desert" ? 0.45 : 1);
+    g.t = (2.8 - g.tier * 0.5) * 0.65 * (0.7 + Math.random() * 0.6) * (S.area.style === "desert" ? 0.45 : 1) * (S.curse ? EVENT_COST.curseRate : 1);
     if (Math.hypot(g.x - p.x, g.y - p.y) < 11 * T && S.enemies.length < 130) spawnFrom(g);
   }
 }

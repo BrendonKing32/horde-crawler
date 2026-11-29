@@ -6,12 +6,14 @@
  *   R  reaper          F  food            O  potion           $  treasure
  *   a b c  gates       x y z  their levers (gate "a" opens with lever "x", etc.)
  *   S  coffin  ^  spike trap  ~  bile  V  conveyor  M  press  U  spores  H  hidden passage  Q  quicksand
+ *   & + %  optional floor events (shrine, supply cache, cursed idol), overlaid afterwards by events.ts
  *
  * Guarantees (enforced here, verified by tests/generator.test.ts):
  * - the exit sits in a locked vault whose key is reachable without passing that vault
  * - every gate's lever is in the region before that gate
  * - every region has food; every reaper has a potion at or before its own region
  */
+import { placeEvent } from "./events";
 import { makeRand } from "./rng";
 import { H, W, archive, caverns, catacombs, crypt, fairgrounds, foundry, hollow, makeKit, observatory, plagueWard, scaledCount, type LayoutKit, type Pt, type Room } from "./layouts";
 
@@ -38,7 +40,8 @@ type Dist = Int32Array;
 export function buildFloor(seed: number, depth: number): FloorMap {
   for (let k = 0; k < 150; k++) {
     const m = generate(seed + k * 101, depth, areaOf(depth));
-    if (m) return m;
+    // events draw from their own stream after validation, so they never change the base layout
+    if (m) return placeEvent(m, seed, depth);
   }
   throw new Error(`floor generation failed (seed ${seed}, depth ${depth})`);
 }

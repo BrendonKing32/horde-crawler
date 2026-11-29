@@ -3,18 +3,20 @@ import { mobHealth } from "./difficulty";
 import { pop, say, sayOnce } from "./narrator";
 import { gainXp } from "./progression";
 import { S } from "./state";
-import type { Coffin, Enemy, EnemyType, Pop, Spawner } from "./types";
+import type { Coffin, DamageSource, Enemy, EnemyType, Pop, Spawner } from "./types";
 import { blocked, solidAt } from "./world";
 
 /**
  * Damage the player. Monster damage is scaled by armor and shows the red edge glow;
  * `raw` damage (drain, poison, reapers) ignores armor and adds no glow by itself.
  */
-export function hurt(n: number, raw = false) {
+export function hurt(n: number, raw = false, source: DamageSource = raw ? "drain" : "grunt") {
   const p = S.p;
   if (!raw && p.dashT > 0) return;
   if (!raw && p.guardT > 0) n *= 0.5;
-  p.hp -= raw ? n : n * p.st.armor;
+  const lost = raw ? n : n * p.st.armor;
+  p.hp -= lost;
+  S.hurtBy[source] = (S.hurtBy[source] ?? 0) + lost;
   if (raw) return;
   damagePop(n * p.st.armor);
   p.hurt = Math.min(1, p.hurt + n / 40);

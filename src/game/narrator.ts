@@ -19,6 +19,9 @@ export function sayOnce(key: string, text: string) {
   say(text);
 }
 
+/** Champion guidance: every pattern telegraphs with a ring and a label before it acts. */
+export const BOSS_TIP = "Champion ahead: a ring and a warning mean it is winding up an attack. Defeat it to unlock the exit.";
+
 const TIPS_KEY = "horde-crawler:tips";
 
 /** Tips already shown to this player; kept across runs (and reloads, where storage allows) so the tutorial is first-run only. */
