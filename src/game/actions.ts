@@ -4,7 +4,7 @@ import { pop, say, sayOnce } from "./narrator";
 import { gainXp } from "./progression";
 import { S } from "./state";
 import type { Coffin, DamageSource, Enemy, EnemyType, Pop, Spawner } from "./types";
-import { blocked, solidAt } from "./world";
+import { blocked, generalsLeft, openLifeDoor, solidAt } from "./world";
 
 /**
  * Damage the player. Monster damage is scaled by armor and shows the red edge glow;
@@ -34,8 +34,11 @@ function damagePop(n: number) {
   dmgPop.text = `-${Math.ceil(dmgTotal)} health`;
 }
 
-const XP: Record<EnemyType, number> = { reaper: 15, lobber: 5, grunt: 3, biter: 1, boss: 80, archer: 6, shieldbearer: 6, summoner: 8 };
-const POINTS: Record<EnemyType, number> = { reaper: 250, lobber: 25, grunt: 10, biter: 5, boss: 1000, archer: 30, shieldbearer: 30, summoner: 50 };
+const XP: Record<EnemyType, number> = { reaper: 15, lobber: 5, grunt: 3, biter: 1, boss: 80, archer: 6, shieldbearer: 6, summoner: 8, general: 30 };
+const POINTS: Record<EnemyType, number> = { reaper: 250, lobber: 25, grunt: 10, biter: 5, boss: 1000, archer: 30, shieldbearer: 30, summoner: 50, general: 300 };
+
+/** Champions and Generals soak potions instead of dying to them outright. */
+const tough = (e: Enemy) => e.type === "boss" || e.type === "general";
 
 export function killEnemy(e: Enemy) {
   if (e.dead) return;
@@ -49,6 +52,14 @@ export function killEnemy(e: Enemy) {
     S.feedback.bosses++;
     S.bossDefeated = true;
     say("The champion falls. The area exit is open.");
+  }
+  if (e.type === "general") {
+    S.generalKills++;
+    pop(e.x, e.y - 12, "general slain +300", C.life);
+    const left = generalsLeft();
+    if (!S.lifeNeed) say("A General falls.");
+    else if (left) say(`A General falls. ${left} more to break the life-force seal.`);
+    else if (openLifeDoor()) say("The last General falls. The life-force door opens.");
   }
   // crypt: a third of grunts leave bones that rise again unless stomped
   if (e.type === "grunt" && S.area.style === "brick" && !e.risen && Math.random() < 0.35) S.bones.push({ x: e.x, y: e.y, t: 2.5 });
@@ -103,10 +114,10 @@ export function usePotion() {
   let n = 0, reaper = false, bossKilled = false, bossHit = false;
   for (const e of S.enemies) if (!e.dead && inRange(e.x, e.y)) {
     if (e.type === "reaper") reaper = true;
-    if (e.type === "boss") {
+    if (tough(e)) {
       e.hp -= 25; e.hit = 0.12;
-      if (e.hp <= 0) { killEnemy(e); bossKilled = true; }
-      else bossHit = true;
+      if (e.hp <= 0) { killEnemy(e); if (e.type === "boss") bossKilled = true; }
+      else if (e.type === "boss") bossHit = true;
     } else killEnemy(e);
     n++;
   }
@@ -124,7 +135,7 @@ export function usePotion() {
 export function blast(x: number, y: number) {
   S.flash = reducedFlashing() ? 0 : 0.25;
   for (const e of S.enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < SHOT_POTION_RADIUS) {
-    if (e.type === "boss") {
+    if (tough(e)) {
       e.hp -= 15; e.hit = 0.12;
       if (e.hp <= 0) killEnemy(e);
     } else killEnemy(e);

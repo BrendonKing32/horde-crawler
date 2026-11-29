@@ -39,6 +39,7 @@ Every run has a seed, shown on the pause and run-end screens with a **Copy link*
 
 - **Four classes.** Warden (slow, armored, heavy shots) can activate Bulwark to halve monster damage briefly; Ranger (fast, rapid fire, fragile) can Quickstep-dash and dodge monster hits; Arcanist (steady mid-range bolts) casts Nova, a ring of 16 piercing double-damage bolts that rewards standing in the middle of a horde; Sapper (weak shots, short cooldown) lays up to three Blast mines that arm after a moment and blow when monsters step close. Nova bolts are ordinary shots (shields block them, reapers ignore them); mines hurt monsters and spawners but never you or the food.
 - **Area champions.** Every fifth floor ends with a champion fight. Reach the exit after defeating it to claim victory or continue deeper. Champions cycle through three patterns by area: the **brute** charges after a telegraphed wind-up (Crypt, Plague Ward, ...), the **brood mother** calls in capped biter broods (Caverns, Carnival, ...), and the **warlock** keeps its distance and fires rings of bolts that walls block (Catacombs, Sunken Archive, ...). All three enrage at half health and attack faster.
+- **Life-force doors and Generals.** From floor 3, about 45% of regular floors seal the way to the exit with a green life-force door. It opens only once you slay the floor's Generals: one up to floor 11, two up to floor 24, three after that. Generals are placed once (never spawned), notice you from 20 tiles away instead of the usual 16, hit hard on contact, telegraph a ground slam you can back out of, and take 25 damage from a potion instead of dying to it. The door's number shows how many are left, and the minimap marks it `LF` and each General `!`.
 - **Floor events.** About 60% of regular floors hold one optional event, always on open floor you can reach before any door or gate: a **blood shrine** trades 120 health for an upgrade, a **supply cache** gives 80 health and a potion, and a **cursed idol** pays 400 points but speeds up every spawner on the floor. Events never appear on champion floors and never change the rest of the layout for a seed.
 - **Procedural floors** spanning 66 x 48 tiles, with rooms, spawners, supplies and hazards scaled to maintain density across 2.25 times the original map area. Layout algorithm and theme change every five floors:
 
@@ -89,7 +90,7 @@ src/
   game/
     state.ts         the live floor (S) and newFloor()
     constants.ts     palette, area themes, class stats and abilities
-    difficulty.ts    mob scaling curves and champion tuning
+    difficulty.ts    mob scaling curves, champion and General tuning
     types.ts         shared types
     world.ts         collision, doors
     update.ts        per-frame simulation

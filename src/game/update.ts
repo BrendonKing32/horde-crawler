@@ -1,4 +1,4 @@
-import { GATES } from "../gen/generator";
+import { GATES, LIFE_DOOR } from "../gen/generator";
 import { BOSS_TIP, C, HP_CRIT, HP_LOW, PAIR, T } from "./constants";
 import { updateMines, useAbility } from "./abilities";
 import { blast, hitCoffin, hitGen, hurt, killEnemy, spawnFrom, usePotion } from "./actions";
@@ -98,11 +98,14 @@ function encounterTips() {
   const p = S.p;
   const near = (x: number, y: number, distance = 5 * T) => Math.hypot(x - p.x, y - p.y) < distance;
   const px = Math.floor(p.x / T), py = Math.floor(p.y / T);
-  let gateNearby = false;
-  if (!tipSeen("gate")) {
-    for (let y = py - 5; y <= py + 5 && !gateNearby; y++) for (let x = px - 5; x <= px + 5; x++) {
+  let gateNearby = false, lifeNearby = false;
+  const gateTip = !tipSeen("gate"), lifeTip = S.lifeNeed > 0 && !tipSeen("lifedoor");
+  if (gateTip || lifeTip) {
+    for (let y = py - 5; y <= py + 5; y++) for (let x = px - 5; x <= px + 5; x++) {
       const tile = S.grid[y]?.[x];
-      if (tile && GATES.includes(tile) && near((x + 0.5) * T, (y + 0.5) * T)) { gateNearby = true; break; }
+      if (!tile || !near((x + 0.5) * T, (y + 0.5) * T)) continue;
+      if (gateTip && GATES.includes(tile)) gateNearby = true;
+      if (lifeTip && tile === LIFE_DOOR) lifeNearby = true;
     }
   }
   if (S.gens.some((g) => g.alive && near(g.x, g.y)))
@@ -119,6 +122,10 @@ function encounterTips() {
     tutorial("potion", "Press K or POT to blast nearby enemies and hazards. Shooting a potion triggers a smaller blast.");
   if (S.enemies.some((e) => !e.dead && e.type === "reaper" && near(e.x, e.y, 10 * T)))
     tutorial("reaper", "Reapers ignore shots and drain health. Press K or POT when one is near.");
+  if (lifeNearby)
+    tutorial("lifedoor", "Life-force doors open only once enough of the floor's Generals are slain.");
+  if (S.enemies.some((e) => !e.dead && e.type === "general" && e.awake))
+    tutorial("general", "Generals hit hard and soak potions. Back off when one raises its weapon.");
   if (S.enemies.some((e) => !e.dead && e.type === "boss" && near(e.x, e.y, 12 * T)))
     tutorial("boss", BOSS_TIP);
 }

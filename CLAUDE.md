@@ -22,11 +22,12 @@ CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every push an
 - Areas: `areaOf(depth)` maps floors to `AREA` ids every five floors. Area themes are in `constants.ts` (`AREAS`, same index order). Area-specific behavior checks `S.area.style` or the `plague` / `carnival` flags.
 - Damage: `hurt(n)` is monster damage (scaled by armor, shows the red edge glow). `hurt(n, true)` is raw: health drain, poison, bile and reapers ignore armor. Pass a `DamageSource` as the third argument so `S.hurtBy` and the difficulty sweep can attribute it.
 - Classes declare their ability (`ClassStats.ability`); ability code lives in `abilities.ts`. Don't infer the class from its colour.
-- Champion tuning is `BOSS` in `difficulty.ts`; the pattern per area comes from `bossPattern(depth)`.
+- Champion tuning is `BOSS` in `difficulty.ts`; the pattern per area comes from `bossPattern(depth)`. General tuning is `GENERAL` there too.
+- The life-force door is placed last in `generate()`, so floors without one keep their seeded layout. It opens in `killEnemy` once `S.generalKills` reaches `S.lifeNeed`.
 
 ## Guarantees the tests enforce
 
-Every floor: exactly one start and exit; exit vault key reachable; at least one gate; each gate has one lever reachable before it; food reachable before each gate; potions at least equal to reapers; area features only in their own area; at most one floor event, never on boss floors, on open floor reachable before any door or gate. Boss floors have exactly one champion with clear tiles around it. Add a test when you add a guarantee.
+Every floor: exactly one start and exit; exit vault key reachable; at least one gate; each gate has one lever reachable before it; food reachable before each gate; potions at least equal to reapers; area features only in their own area; at most one floor event, never on boss floors, on open floor reachable before any door or gate. A life-force door (`W`, eligible floors from `lifeDoorNeed`) cuts off the exit even with the treasure vault open, and comes with exactly `lifeDoorNeed(depth)` Generals (`N`) reachable before it in its own region. Boss floors have exactly one champion with clear tiles around it. Add a test when you add a guarantee.
 
 ## Conventions
 

@@ -19,7 +19,7 @@ function baseFloor(seed: number, depth: number): FloorMap {
 
 const events = (m: string[]) => m.flatMap((row, y) => [...row].flatMap((c, x) => (EVENT_CHARS.includes(c) ? [{ c, x, y }] : [])));
 
-/** Walking distance from start, treating doors, gates, hidden passages and solids as closed. */
+/** Walking distance from start, treating doors, gates, life-force doors, hidden passages and solids as closed. */
 function walk(m: string[]) {
   const W = m[0].length, D = new Map<number, number>();
   const sy = m.findIndex((r) => r.includes("P")), sx = m[sy].indexOf("P"), q: [number, number][] = [[sx, sy]];
@@ -28,7 +28,7 @@ function walk(m: string[]) {
     const [x, y] = q[i];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy, c = m[ny]?.[nx];
-      if (!c || "#tGLSHQDabc".includes(c) || D.has(ny * W + nx)) continue;
+      if (!c || "#tGLSHQDabcW".includes(c) || D.has(ny * W + nx)) continue;
       D.set(ny * W + nx, D.get(y * W + x)! + 1); q.push([nx, ny]);
     }
   }

@@ -27,6 +27,25 @@ export const BOSS = {
 
 export const bossHealth = (depth: number) => mobHealth(BOSS.hp, depth);
 
+/**
+ * Generals: placed once by the generator (never spawned), guarding a floor's life-force door.
+ * Health and damage follow the mob curves. Ranges are tiles: they notice the player from `aggro`
+ * (other mobs stir at 16, reapers at 8) and give up beyond `leash`.
+ */
+export const GENERAL = {
+  hp: 32,
+  contact: 16,
+  contactCd: 0.9,
+  speed: 60,
+  radius: 15,
+  aggro: 20,
+  leash: 28,
+  /** Telegraphed ground slam when the player is close. */
+  slam: { range: 2.2, radius: 2.6, wind: 0.65, cd: 3.2, firstCd: 1.2, damage: 24 },
+} as const;
+
+export const generalHealth = (depth: number) => mobHealth(GENERAL.hp, depth);
+
 /** Each area cycles through the patterns: Crypt brute, Caverns brood, Catacombs warlock, Plague Ward brute, ... */
 const PATTERNS: BossPattern[] = ["brute", "brood", "warlock"];
 export const bossPattern = (depth: number): BossPattern => PATTERNS[areaOf(depth) % PATTERNS.length];

@@ -1,6 +1,6 @@
 import { BALLOONS, T } from "./constants";
 import { hurt } from "./actions";
-import { BOSS, mobDamage, mobHealth } from "./difficulty";
+import { BOSS, GENERAL, mobDamage, mobHealth } from "./difficulty";
 import { say, sayOnce } from "./narrator";
 import { S } from "./state";
 import type { Enemy } from "./types";
@@ -17,11 +17,12 @@ export function updateEnemies(dt: number) {
     e.cd -= dt;
     e.hit = Math.max(0, (e.hit || 0) - dt);
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
-    if (d > 16 * T) continue; // dormant when far away
+    // dormant when far away; Generals notice the player from further off and chase until leashed
+    if (d > (e.type === "general" ? (e.awake ? GENERAL.leash : GENERAL.aggro) : 16) * T) { if (e.type === "general") e.awake = false; continue; }
     const empowered = S.area.style === "observatory" && inAstralBeam(e.x, e.y, S.mw, S.mh, S.time);
     const drowned = S.area.style === "archive" && e.type === "grunt" && highTide(S.time);
     const c: Ctx = { dt, dx, dy, d, ux: dx / d, uy: dy / d, sp: e.speed * dt * (empowered ? 1.5 : drowned ? 1.25 : 1) };
-    if (S.area.style === "hollow" && e.type !== "reaper" && e.type !== "boss") {
+    if (S.area.style === "hollow" && e.type !== "reaper" && e.type !== "boss" && e.type !== "general") {
       e.sporeCd = (e.sporeCd ?? 3) - dt;
       if (e.sporeCd <= 0) {
         e.sporeCd = 5;
@@ -35,6 +36,7 @@ export function updateEnemies(dt: number) {
       }
     }
     if (e.type === "boss") boss(e, c);
+    else if (e.type === "general") general(e, c);
     else if (e.type === "reaper") reaper(e, c);
     else if (e.type === "lobber") lobber(e, c);
     else if (e.type === "archer") archer(e, c);
@@ -79,6 +81,34 @@ function boss(e: Enemy, c: Ctx) {
   else brute(e, c);
   const d = Math.hypot(S.p.x - e.x, S.p.y - e.y);
   if (d < e.r + S.p.r + 1 && e.cd <= 0) { hurt(mobDamage(BOSS.contact, S.depth), false, "boss"); e.cd = BOSS.contactCd; }
+}
+
+/** Single-spawn guardian of a life-force door: heavy contact hits plus a telegraphed ground slam up close. */
+function general(e: Enemy, c: Ctx) {
+  const k = GENERAL.slam;
+  if (!e.awake) {
+    e.awake = true;
+    sayOnce("general", S.lifeNeed ? "A General has seen you. Its life force seals the warded door." : "A General has seen you.");
+  }
+  e.slamCd = (e.slamCd ?? k.firstCd) - c.dt;
+  if (e.slamWind !== undefined) {
+    e.slamWind -= c.dt;
+    e.wind = Math.max(0, e.slamWind);
+    if (e.slamWind <= 0) {
+      e.slamWind = undefined;
+      e.slamCd = k.cd;
+      S.booms.push({ x: e.x, y: e.y, t: 0.35 });
+      if (Math.hypot(S.p.x - e.x, S.p.y - e.y) < k.radius * T + S.p.r) hurt(mobDamage(k.damage, S.depth), false, "general");
+    }
+    return; // plants its feet while winding up
+  }
+  if (e.slamCd <= 0 && c.d < k.range * T) {
+    e.slamWind = k.wind;
+    sayOnce("slam", "The General raises its weapon. Back away before it lands.");
+    return;
+  }
+  chaseStep(e, c);
+  if (touching(e, c) && e.cd <= 0) { hurt(mobDamage(GENERAL.contact, S.depth), false, "general"); e.cd = GENERAL.contactCd; }
 }
 
 /** Telegraphed straight-line charge. */

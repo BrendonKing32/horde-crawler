@@ -47,7 +47,7 @@ export interface Player extends Vec {
   dashT: number;
 }
 
-export type EnemyType = "grunt" | "biter" | "lobber" | "reaper" | "boss" | "archer" | "shieldbearer" | "summoner";
+export type EnemyType = "grunt" | "biter" | "lobber" | "reaper" | "boss" | "archer" | "shieldbearer" | "summoner" | "general";
 export type BiterMode = "wander" | "chase" | "scatter";
 
 export interface Enemy extends Vec {
@@ -93,6 +93,9 @@ export interface Enemy extends Vec {
   enraged?: boolean;
   castCd?: number;
   castWind?: number;
+  // general
+  slamCd?: number;
+  slamWind?: number;
   /** Called in by a champion; counts toward its brood cap. */
   minion?: boolean;
 }
@@ -147,7 +150,7 @@ export interface Camera { x: number; y: number; w: number; h: number }
 /** Where player damage came from; tallied per floor in World.hurtBy. */
 export type DamageSource =
   | "drain" | "grunt" | "biter" | "shieldbearer" | "reaper" | "boss" | "champion bolt"
-  | "arrow" | "bomb" | "balloon" | "bile" | "poison" | "rock" | "spikes" | "press" | "shrine";
+  | "general" | "arrow" | "bomb" | "balloon" | "bile" | "poison" | "rock" | "spikes" | "press" | "shrine";
 
 export type GameState = "ready" | "play" | "paused" | "levelup" | "bossclear" | "over";
 
@@ -236,6 +239,10 @@ export interface World {
   bossFloor: boolean;
   bossDefeated: boolean;
   event: FloorEvent | null;
+  /** Generals to slay before the life-force door opens; 0 when the floor has none. */
+  lifeNeed: number;
+  /** Generals slain this floor. */
+  generalKills: number;
   /** Cursed idol taken: spawners run faster for the rest of the floor. */
   curse: boolean;
   /** Health actually lost this floor, by source. */
