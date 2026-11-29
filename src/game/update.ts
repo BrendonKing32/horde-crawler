@@ -1,5 +1,6 @@
 import { GATES } from "../gen/generator";
 import { C, PAIR, T } from "./constants";
+import { updateMines, useAbility } from "./abilities";
 import { blast, hitCoffin, hitGen, hurt, killEnemy, spawnFrom, usePotion } from "./actions";
 import { updateEnemies } from "./enemies";
 import { bossClear, nextFloor, endRun } from "./flow";
@@ -9,7 +10,7 @@ import { pop, say, sayOnce, tickNarrator } from "./narrator";
 import { openLevelUp } from "./progression";
 import { S } from "./state";
 import type { Shot } from "./types";
-import { move, movePlayer, solidAt } from "./world";
+import { movePlayer, solidAt } from "./world";
 
 /** Advance the game by dt seconds only during active play. */
 export function update(dt: number) {
@@ -24,6 +25,7 @@ export function update(dt: number) {
 
   updatePlayer(dt);
   updateShots(dt);
+  updateMines(dt);
   for (const c of S.coffins) c.hit = Math.max(0, c.hit - dt);
   updateSpawners(dt);
   updateEnemies(dt);
@@ -73,19 +75,7 @@ function updatePlayer(dt: number) {
   p.dashT = Math.max(0, p.dashT - dt);
   if (input.abilityReq) {
     input.abilityReq = false;
-    if (p.abilityCd <= 0) {
-      p.abilityCd = p.st.abilityTime;
-      if (p.cls.color === "torch") {
-        p.guardT = 1.8;
-        say("Bulwark. Monster hits are halved.");
-      } else {
-        for (let step = 0; step < 8; step++)
-          if (!move(p, p.face.x * 14, p.face.y * 14)) break;
-        p.dashT = 0.45;
-        S.booms.push({ x: p.x, y: p.y, t: 0.25 });
-        say("Quickstep. You dodge monster hits briefly.");
-      }
-    }
+    useAbility(p);
   }
   p.cd -= dt;
   const firing = k.has(" ") || k.has("j") || input.fireTouch || input.fireMouse;

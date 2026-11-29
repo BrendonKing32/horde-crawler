@@ -1,5 +1,6 @@
 import { GATES } from "../gen/generator";
 import { BULBS, C, DISPLAY_FONT, PAIR, T, hash, reducedMotion } from "./constants";
+import { MINE_RADIUS } from "./abilities";
 import { inView } from "./actions";
 import { input } from "./input";
 import { blackoutRadii } from "./lighting";
@@ -279,6 +280,15 @@ function drawFloorObjects(now: number) {
       if (tr.up) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(sx - 3, sy + 3); ctx.lineTo(sx, sy - 5); ctx.lineTo(sx + 3, sy + 3); ctx.fill(); }
       else { ctx.fillStyle = tr.warn && (reduce || Math.floor(now * 12) % 2) ? C.blood : "#070909"; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
     }
+  }
+  for (const m of S.mines) {
+    if (!inView(m.x, m.y)) continue;
+    const armed = m.arm <= 0;
+    if (armed) { ctx.strokeStyle = "rgba(232,196,90,.18)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(m.x, m.y, MINE_RADIUS, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = "#3a3324"; ctx.beginPath(); ctx.arc(m.x, m.y, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = !armed ? C.dim : reduce || Math.floor(now * 4) % 2 ? C.blood : "#5a1a22";
+    ctx.fillRect(m.x - 1.5, m.y - 1.5, 3, 3);
   }
   for (const b of S.bones) {
     if (!inView(b.x, b.y)) continue;

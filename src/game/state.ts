@@ -102,7 +102,7 @@ export function newFloor(carry?: Carry): World {
     gens, genAt: new Map(gens.map((g) => [key(g.tx, g.ty), g])),
     pickups, levers, coffins, coffinAt: new Map(coffins.map((k) => [key(k.tx, k.ty), k])),
     traps, pools, conveyors, spores, hidden, tentWall, tentFloor, exit,
-    shots: [], enemyShots: [], bombs: [], balloons: [], clouds: [], rocks: [], bones: [], pops: [], booms: [], opening: [],
+    shots: [], enemyShots: [], bombs: [], mines: [], balloons: [], clouds: [], rocks: [], bones: [], pops: [], booms: [], opening: [],
     cam: null, state: "ready",
     time: carry ? carry.time : 0, drain: 0, flash: 0,
     kills: carry ? carry.kills : 0, smashed: carry ? carry.smashed : 0, pending: carry ? carry.pending : 0,

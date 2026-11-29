@@ -120,6 +120,8 @@ export interface Shot extends Vec {
   style?: "explosive" | "ricochet";
   bounces?: number;
 }
+/** Sapper mine: arms after `arm` seconds, then blows when an enemy steps close. */
+export interface Mine extends Vec { arm: number; dead?: boolean }
 export interface EnemyShot extends Vec { vx: number; vy: number; life: number }
 export interface Bomb { sx: number; sy: number; tx: number; ty: number; t: number; dur: number; dead?: boolean }
 export interface Balloon extends Vec { vx: number; vy: number; t: number; c: string; dead?: boolean }
@@ -175,6 +177,7 @@ export interface World {
   shots: Shot[];
   enemyShots: EnemyShot[];
   bombs: Bomb[];
+  mines: Mine[];
   balloons: Balloon[];
   clouds: Cloud[];
   rocks: Rock[];
