@@ -64,7 +64,7 @@
           <dt>Ability</dt><dd><kbd>E</kbd> · ability button</dd>
           <dt>Potion</dt><dd><kbd>K</kbd> · POT button (clears the screen)</dd>
         </dl>
-        <button class="go" id="goStart" type="button">Start run</button>
+        <div class="row"><button class="go" id="goStart" type="button">Start run</button><button class="go alt" id="startHistory" type="button">Run history</button></div>
       </div>
     </div>
     <div class="ov" id="ovLvl" hidden>
@@ -94,7 +94,18 @@
           <div><span class="lbl">Spawners smashed</span><b id="rGens">0</b></div>
           <div><span class="lbl">Level</span><b id="rLvl">1</b></div>
         </div>
-        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button></div>
+        <p id="saveNotice" hidden>Run could not be saved on this device.</p>
+        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button><button class="go alt" id="endHistory" type="button">Run history</button></div>
+      </div>
+    </div>
+    <div class="ov" id="ovHistory" hidden>
+      <div class="card history" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+        <span class="tag">Saved on this device</span>
+        <h2 id="historyTitle">Run history</h2>
+        <p id="historyNotice" hidden>Local storage is unavailable on this device.</p>
+        <section><h3>High scores</h3><ol id="highScores"></ol><p id="scoresEmpty">No high scores yet.</p></section>
+        <section><h3>Recent runs</h3><ol id="runHistory"></ol><p id="historyEmpty">No completed runs yet.</p></section>
+        <button class="go alt" id="closeHistory" type="button">Back</button>
       </div>
     </div>
   </div>

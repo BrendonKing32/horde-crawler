@@ -23,6 +23,7 @@ Open the URL Vite prints. Controls:
 | Pick class / upgrade | 1, 2, 3 | Tap |
 
 The start screen has a **Testing: start in** row to jump straight to any area.
+Completed runs (health depleted or victory claimed after a champion) are saved in this browser. Open **Run history** on the start or end screen to see the latest 50 runs and top 10 scores, including runs started in a testing area. Ties keep their original order. History and class/start-area choices are local to the device and may be lost if browser storage is cleared or unavailable.
 
 ## What's in it
 
