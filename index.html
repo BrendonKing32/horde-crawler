@@ -22,9 +22,10 @@
       <span class="stat"><span class="lbl">Ability</span><b id="ab">Bulwark ready</b></span>
       <span class="stat"><span class="lbl">Time</span><b id="tm">0:00</b></span>
     </div>
-    <span class="keyhint">Move <kbd>WASD</kbd> · Aim with mouse · Fire <kbd>Space</kbd> · Ability <kbd>E</kbd> · Potion <kbd>K</kbd></span>
+    <button class="go pause" id="bPause" type="button" hidden aria-controls="ovPause">Pause</button>
+    <span class="keyhint">Move <kbd>WASD</kbd> · Aim with mouse · Fire <kbd>Space</kbd> · Ability <kbd>E</kbd> · Potion <kbd>K</kbd> · Pause <kbd>P</kbd> / <kbd>Esc</kbd></span>
   </div>
-  <div class="stage" id="stage">
+  <div class="stage" id="stage" tabindex="-1" role="region" aria-label="Dungeon game">
     <canvas id="cv"></canvas>
     <div class="say" id="say"></div>
     <div class="joyhint">Drag left to move · right to aim</div>
@@ -81,8 +82,17 @@
           <dt>Fire</dt><dd><kbd>Space</kbd> or <kbd>J</kbd> · mouse button · FIRE button</dd>
           <dt>Ability</dt><dd><kbd>E</kbd> · ability button</dd>
           <dt>Potion</dt><dd><kbd>K</kbd> · POT button (clears the screen)</dd>
+          <dt>Pause</dt><dd><kbd>P</kbd> or <kbd>Esc</kbd> · Pause button</dd>
         </dl>
         <button class="go" id="goStart" type="button">Start run</button>
+      </div>
+    </div>
+    <div class="ov" id="ovPause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+      <div class="card">
+        <h2 id="pauseTitle">Run paused</h2>
+        <p>Your run is frozen. Resume when you're ready. Switching tabs also pauses the run.</p>
+        <button class="go" id="goResume" type="button">Resume run</button>
+        <p>Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
       </div>
     </div>
     <div class="ov" id="ovLvl" hidden>

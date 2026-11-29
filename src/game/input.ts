@@ -31,7 +31,7 @@ export const input = {
 export interface InputHooks {
   isPlaying: () => boolean;
   /** Return true if the key was consumed (e.g. picking an upgrade). */
-  onKey: (key: string) => boolean;
+  onKey: (key: string, repeat: boolean) => boolean;
 }
 
 /** Drop held touch input (used when overlays open). */
@@ -47,19 +47,31 @@ export function releaseTouch() {
   $("bFire").classList.remove("down");
 }
 
+/** Keys held when input was released; their repeats are ignored until a fresh press. */
+const stale = new Set<string>();
+
+export function releaseInput() {
+  for (const k of input.keys) stale.add(k);
+  input.keys.clear();
+  releaseTouch();
+}
+
 export function bindInput(stage: HTMLElement, hooks: InputHooks) {
   addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     // Leave keys to a focused settings control, except the 1/2/3 pick shortcuts it doesn't use.
-    if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) && !["1", "2", "3"].includes(k)) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if ((tag === "INPUT" || tag === "SELECT") && !["1", "2", "3"].includes(k)) return;
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k) && hooks.isPlaying()) e.preventDefault();
-    if (hooks.onKey(k)) { e.preventDefault(); return; }
+    if (hooks.onKey(k, e.repeat)) { e.preventDefault(); return; }
+    if (e.repeat && (stale.has(k) || S.state === "paused")) { e.preventDefault(); return; }
+    stale.delete(k);
     input.keys.add(k);
     if (hooks.isPlaying() && (k === "k" || k === "q") && !e.repeat) input.potionReq = true;
     if (hooks.isPlaying() && k === "e" && !e.repeat) input.abilityReq = true;
   });
-  addEventListener("keyup", (e) => input.keys.delete(e.key.toLowerCase()));
-  addEventListener("blur", () => { input.keys.clear(); releaseTouch(); });
+  addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); input.keys.delete(k); stale.delete(k); });
+  addEventListener("blur", releaseInput);
 
   // touch: drag on the left 60% of the stage is a floating joystick
   const local = (e: PointerEvent) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width }; };
@@ -79,6 +91,7 @@ export function bindInput(stage: HTMLElement, hooks: InputHooks) {
     }
   });
   stage.addEventListener("pointermove", (e) => {
+    if (!hooks.isPlaying()) return;
     if (e.pointerType === "mouse" && gameSettings.aimStyle === "pointer" && S.cam) {
       const r = stage.getBoundingClientRect(), q = local(e);
       input.aim = { x: S.cam.x + (q.x / r.width) * S.cam.w, y: S.cam.y + (q.y / r.height) * S.cam.h };
@@ -99,7 +112,7 @@ export function bindInput(stage: HTMLElement, hooks: InputHooks) {
   });
 
   const fire = $("bFire");
-  fire.addEventListener("pointerdown", (e) => { e.preventDefault(); input.fireTouch = true; fire.classList.add("down"); });
+  fire.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!hooks.isPlaying()) return; input.fireTouch = true; fire.classList.add("down"); });
   for (const t of ["pointerup", "pointercancel", "pointerleave"]) fire.addEventListener(t, () => { input.fireTouch = false; fire.classList.remove("down"); });
   $("bPot").addEventListener("pointerdown", (e) => { e.preventDefault(); if (hooks.isPlaying()) input.potionReq = true; });
   $("bAbility").addEventListener("pointerdown", (e) => { e.preventDefault(); if (hooks.isPlaying()) input.abilityReq = true; });

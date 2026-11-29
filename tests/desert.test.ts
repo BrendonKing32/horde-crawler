@@ -15,6 +15,7 @@ describe("desert", () => {
     try {
       settings.startDepth = 46;
       const world = newFloor();
+      world.state = "play";
       world.grid = Array.from({ length: world.rows }, () => Array<string>(world.cols).fill("."));
       world.genAt.clear(); world.gens = []; world.pickups = []; world.enemies = [];
       world.exit = null; world.time = 0;
@@ -53,6 +54,7 @@ describe("desert", () => {
     try {
       settings.startDepth = 46;
       const world = newFloor();
+      world.state = "play";
       world.grid = Array.from({ length: world.rows }, () => Array<string>(world.cols).fill("."));
       world.genAt.clear(); world.pickups = []; world.enemies = []; world.exit = null;
       world.p.x = 5.5 * T; world.p.y = 5.5 * T;

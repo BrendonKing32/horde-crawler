@@ -12,8 +12,9 @@ import { S } from "./state";
 import type { Shot } from "./types";
 import { move, movePlayer, solidAt } from "./world";
 
-/** Advance the game by dt seconds. Only called while S.state === "play". */
+/** Advance the game by dt seconds only during active play. */
 export function update(dt: number) {
+  if (S.state !== "play") return;
   if (S.pending > 0) { openLevelUp(); return; }
   const p = S.p;
   S.time += dt;
