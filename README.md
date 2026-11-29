@@ -69,7 +69,7 @@ Every run has a seed, shown on the pause and run-end screens with a **Copy link*
 | `npm run build` | Typecheck, then build to `dist/` |
 | `npm run preview` | Serve the production build |
 | `npm test` | Test suite (Vitest): generator guarantees, combat, classes, upgrades, champions, events, challenges and a small difficulty sweep |
-| `npm run sweep` | Full difficulty sweep (about 80 seconds): a scripted bot plays seeds × depths × classes × upgrade paths and prints survival and death sources |
+| `npm run sweep` | Full difficulty sweep (about 80 seconds): a scripted bot plays seeds × depths × classes × upgrade paths and prints survival and death sources. CI runs it as a separate `sweep` job; the report is in that job's log |
 | `npm run typecheck` | `tsc --noEmit` |
 
 ## Project layout

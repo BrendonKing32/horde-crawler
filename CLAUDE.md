@@ -6,11 +6,11 @@ Browser horde dungeon crawler. Vite + TypeScript, hand-rolled Canvas 2D renderer
 
 - `npm run dev`: dev server
 - `npm test`: Vitest suite; must stay green
-- `npm run sweep`: full difficulty sweep (~80s, not in CI); compare reports before/after balance changes
+- `npm run sweep`: full difficulty sweep (~80s); compare reports before/after balance changes
 - `npm run typecheck`: strict `tsc --noEmit`
 - `npm run build`: typecheck + production build
 
-CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every push and PR.
+CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every push and PR, plus the full difficulty sweep as a separate `sweep` job.
 
 ## Architecture
 
