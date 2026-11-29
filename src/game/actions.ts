@@ -3,7 +3,7 @@ import { mobHealth } from "./difficulty";
 import { pop, say, sayOnce } from "./narrator";
 import { gainXp } from "./progression";
 import { S } from "./state";
-import type { Coffin, Enemy, EnemyType, Spawner } from "./types";
+import type { Coffin, Enemy, EnemyType, Pop, Spawner } from "./types";
 import { blocked, solidAt } from "./world";
 
 /**
@@ -16,9 +16,20 @@ export function hurt(n: number, raw = false) {
   if (!raw && p.guardT > 0) n *= 0.5;
   p.hp -= raw ? n : n * p.st.armor;
   if (raw) return;
-  pop(p.x, p.y - 20, `-${Math.ceil(n * p.st.armor)} health`, C.blood);
+  damagePop(n * p.st.armor);
   p.hurt = Math.min(1, p.hurt + n / 40);
   if (n >= 20) p.blink = 0.12;
+}
+
+let dmgPop: Pop | undefined, dmgTotal = 0;
+
+/** One running damage label over the player: hits close together add to it instead of stacking new pops. */
+function damagePop(n: number) {
+  const p = S.p;
+  if (dmgPop && dmgPop.t > 0.45 && S.pops.includes(dmgPop)) dmgTotal += n;
+  else { dmgTotal = n; dmgPop = pop(p.x, p.y - 20, "", C.blood); }
+  if (!dmgPop) return;
+  dmgPop.text = `-${Math.ceil(dmgTotal)} health`;
 }
 
 const XP: Record<EnemyType, number> = { reaper: 15, lobber: 5, grunt: 3, biter: 1, boss: 80, archer: 6, shieldbearer: 6, summoner: 8 };
@@ -29,7 +40,9 @@ export function killEnemy(e: Enemy) {
   e.dead = true;
   S.kills++;
   if (e.type === "reaper") S.feedback.reapers++;
-  pop(e.x, e.y - 12, e.type === "boss" ? "champion defeated" : e.type === "reaper" ? "reaper defeated" : `+${POINTS[e.type]}`, C.ink);
+  // only notable kills get a label; a potion through a horde would otherwise stack dozens of pops
+  if (e.type === "boss") pop(e.x, e.y - 12, "champion defeated", C.ink);
+  else if (e.type === "reaper") pop(e.x, e.y - 12, "reaper defeated +250", C.wisp);
   if (e.type === "boss") {
     S.feedback.bosses++;
     S.bossDefeated = true;

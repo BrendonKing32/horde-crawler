@@ -1,5 +1,6 @@
 import { $ } from "./dom";
 import { S } from "./state";
+import type { Pop } from "./types";
 
 let sayT = 0;
 
@@ -18,11 +19,32 @@ export function sayOnce(key: string, text: string) {
   say(text);
 }
 
+const TIPS_KEY = "horde-crawler:tips";
+
+/** Tips already shown to this player; kept across runs (and reloads, where storage allows) so the tutorial is first-run only. */
+let seenTips: Record<string, boolean> = loadTips();
+
+function loadTips(): Record<string, boolean> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(TIPS_KEY) ?? "{}");
+    return v && typeof v === "object" ? (v as Record<string, boolean>) : {};
+  } catch { return {}; }
+}
+
+export const tipSeen = (key: string) => !!seenTips[key];
+
+/** Forget every shown tip so the tutorial plays again. */
+export function forgetTips() {
+  seenTips = {};
+  try { localStorage.removeItem(TIPS_KEY); } catch { /* storage unavailable */ }
+}
+
 /** Queue first-encounter guidance separately from short-lived action messages. */
 export function tutorial(key: string, text: string) {
   const f = S.feedback;
-  if (f.tips[key]) return;
-  f.tips[key] = true;
+  if (seenTips[key]) return;
+  seenTips[key] = true;
+  try { localStorage.setItem(TIPS_KEY, JSON.stringify(seenTips)); } catch { /* storage unavailable */ }
   f.tipQueue.push(text);
   if (f.tipQueue.length === 1) showTutorial();
 }
@@ -49,6 +71,8 @@ export function tickNarrator(dt: number) {
 }
 
 /** Floating text in world space. */
-export function pop(x: number, y: number, text: string, color: string) {
-  S.pops.push({ x, y, text, color, t: 0.9 });
+export function pop(x: number, y: number, text: string, color: string): Pop {
+  const q = { x, y, text, color, t: 0.9 };
+  S.pops.push(q);
+  return q;
 }

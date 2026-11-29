@@ -130,7 +130,6 @@ export interface Camera { x: number; y: number; w: number; h: number }
 export type GameState = "ready" | "play" | "levelup" | "bossclear" | "over";
 
 export interface RunFeedback {
-  tips: Record<string, boolean>;
   tipQueue: string[];
   tipTime: number;
   food: number;
