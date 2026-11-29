@@ -9,7 +9,7 @@ export const C = {
 } as const;
 export type ColorName = keyof typeof C;
 
-export const DISPLAY_FONT = '"Pixelify Sans","Courier New",monospace';
+export const DISPLAY_FONT = '"Courier New",monospace';
 
 /** Gate/lever pair colours, indexed by gate number (a/x, b/y, c/z). */
 export const PAIR = [C.mana, C.ranger, C.rose];

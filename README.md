@@ -22,7 +22,7 @@ Open the URL Vite prints. Controls:
 | Potion (clears nearby enemies) | K / Q | POT button |
 | Pick class / upgrade | 1, 2, 3 | Tap |
 
-The start screen has a **Testing: start in** row to jump straight to any area.
+For local area testing, run `npm run dev`, choose an area from the **Testing: start in** row, and start a run. The shortcuts start at the first floor of each area (see the table below) and are hidden in production builds. To test another depth, set `settings.startDepth` in `src/game/state.ts` locally before starting the dev server; a chosen area shortcut overrides it.
 
 ## What's in it
 
