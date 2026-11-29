@@ -10,8 +10,8 @@ img{max-width:100%}
   --void:#0b0d12; --stone:#161a23; --stone-2:#1a1f2a; --wall:#363f53; --wall-hi:#56617a; --edge:#262c3a;
   --torch:#f2a541; --blood:#d6435b; --wisp:#c9b6ff; --rose:#e58fd0; --biter:#b9d36a; --ranger:#62d2c2; --mana:#5aa9ff; --life:#7fd18b; --gold:#e8c45a;
   --ink:#ece6d8; --dim:#8b90a1;
-  --display:"Pixelify Sans","Courier New",monospace;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --display:"Courier New",monospace;
+  --mono:ui-monospace,Menlo,Consolas,monospace;
   color-scheme:dark;
 }
 html{height:100%;box-sizing:border-box}

@@ -23,8 +23,8 @@ Open the URL Vite prints. Controls:
 | Pick class | 1–4 | Tap |
 | Pick upgrade | 1, 2, 3 | Tap |
 
-The start screen has a **Testing: start in** row to jump straight to any area.
-Its settings are saved locally across reloads and runs: reduced effects, aim style, and touch sensitivity can be adjusted there. Reduced effects also respects the system reduced-motion preference. The sound setting is saved for future audio; the game currently has no sound.
+For local area testing, run `npm run dev`, choose an area from the **Testing: start in** row, and start a run. The shortcuts start at the first floor of each area (see the table below) and are hidden in production builds. To test another depth, set `settings.startDepth` in `src/game/state.ts` locally before starting the dev server; a chosen area shortcut overrides it.
+The start screen's settings are saved locally across reloads and runs: reduced effects, aim style, and touch sensitivity can be adjusted there. Reduced effects also respects the system reduced-motion preference. The sound setting is saved for future audio; the game currently has no sound.
 
 ### Seeds and challenges
 

@@ -154,6 +154,20 @@ export function pickClass(c: ClassId) {
   document.querySelectorAll<HTMLElement>(".cls[data-cls]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cls === c)));
 }
 
+/** Area shortcuts are a development aid: hidden in production builds, so real runs start on floor 1. */
+export function bindTestAreas(dev = import.meta.env.DEV) {
+  if (!dev) return;
+  $("testAreas").hidden = false;
+  const chips = [...document.querySelectorAll<HTMLButtonElement>(".chip[data-depth]")];
+  for (const b of chips) {
+    b.setAttribute("aria-pressed", String(Number(b.dataset.depth) === settings.startDepth));
+    b.addEventListener("click", () => {
+      settings.startDepth = Number(b.dataset.depth);
+      chips.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    });
+  }
+}
+
 /** Wire the start and end screens. */
 export function bindScreens() {
   $("bPause").addEventListener("click", pauseRun);
@@ -183,11 +197,7 @@ export function bindScreens() {
     gameSettings.touchSensitivity = sensitivity.value as GameSettings["touchSensitivity"];
     saveSettings(gameSettings);
   });
-  const chips = [...document.querySelectorAll<HTMLButtonElement>(".chip")];
-  for (const b of chips) b.addEventListener("click", () => {
-    settings.startDepth = Number(b.dataset.depth);
-    chips.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  });
+  bindTestAreas();
   document.querySelectorAll<HTMLElement>(".cls[data-cls]").forEach((b) => b.addEventListener("click", () => pickClass(b.dataset.cls as ClassId)));
   $("goClass").addEventListener("click", () => { $("ovEnd").hidden = true; $("ovStart").hidden = false; showBoard(); refreshReplay(); $("goStart").focus(); });
   const seedIn = $<HTMLInputElement>("seedIn");
