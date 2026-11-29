@@ -1,5 +1,5 @@
 import { GATES } from "../gen/generator";
-import { C, HP_CRIT, HP_LOW, PAIR, T } from "./constants";
+import { BOSS_TIP, C, HP_CRIT, HP_LOW, PAIR, T } from "./constants";
 import { updateMines, useAbility } from "./abilities";
 import { blast, hitCoffin, hitGen, hurt, killEnemy, spawnFrom, usePotion } from "./actions";
 import { updateEnemies } from "./enemies";
@@ -7,7 +7,7 @@ import { EVENT_COST, updateEvent } from "./floor-events";
 import { bossClear, nextFloor, endRun } from "./flow";
 import { updateHazards } from "./hazards";
 import { input, touchAim, touchRadius } from "./input";
-import { BOSS_TIP, pop, say, sayOnce, tickNarrator, tipSeen, tutorial } from "./narrator";
+import { pop, say, sayOnce, tickNarrator, tipSeen, tutorial } from "./narrator";
 import { openLevelUp } from "./progression";
 import { gameSettings } from "./settings";
 import { S } from "./state";

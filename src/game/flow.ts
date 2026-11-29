@@ -2,10 +2,10 @@ import {
   challengeFor, parseSeed, readBoard, readLastSeed, recordEntry, safeStore, seedLink, writeLastSeed,
   type BoardEntry, type ChallengeKind,
 } from "./challenge";
-import type { ClassId } from "./constants";
+import { BOSS_TIP, type ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
 import { releaseInput, releaseTouch } from "./input";
-import { BOSS_TIP, resetTutorial, say, tutorial } from "./narrator";
+import { resetTutorial, say, tutorial } from "./narrator";
 import { buildName } from "./progression";
 import { gameSettings, saveSettings, type GameSettings } from "./settings";
 import { S, newFloor, setPaused, settings } from "./state";
