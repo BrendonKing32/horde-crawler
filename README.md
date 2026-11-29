@@ -20,14 +20,22 @@ Open the URL Vite prints. Controls:
 | Fire | Space / J / left mouse button | FIRE button |
 | Class ability | E | Ability button |
 | Potion (clears nearby enemies) | K / Q | POT button |
-| Pick class / upgrade | 1, 2, 3 | Tap |
+| Pick class | 1–4 | Tap |
+| Pick upgrade | 1, 2, 3 | Tap |
 
 The start screen has a **Testing: start in** row to jump straight to any area.
 
+### Seeds and challenges
+
+Every run has a seed, shown on the pause and run-end screens with a **Copy link** button. The same seed always builds the same floors. Type a seed (a number, or any text) on the start screen, click **Replay last**, or open a link with `?seed=1234` to replay one.
+
+**Daily** and **Weekly challenge** runs use a seed derived from the UTC date, so everyone gets the same floors, and always start on floor 1. Finished challenge runs go on a local top-10 board per day or week, ranked by score, then depth, then time, then whoever finished first. Runs that are abandoned before they end are not recorded.
+
 ## What's in it
 
-- **Two classes.** Warden (slow, armored, heavy shots) can activate Bulwark to halve monster damage briefly; Ranger (fast, rapid fire, fragile) can Quickstep-dash and dodge monster hits.
-- **Area champions.** Every fifth floor ends with a champion fight. Reach the exit after defeating it to claim victory or continue deeper.
+- **Four classes.** Warden (slow, armored, heavy shots) can activate Bulwark to halve monster damage briefly; Ranger (fast, rapid fire, fragile) can Quickstep-dash and dodge monster hits; Arcanist (steady mid-range bolts) casts Nova, a ring of 16 piercing double-damage bolts that rewards standing in the middle of a horde; Sapper (weak shots, short cooldown) lays up to three Blast mines that arm after a moment and blow when monsters step close. Nova bolts are ordinary shots (shields block them, reapers ignore them); mines hurt monsters and spawners but never you or the food.
+- **Area champions.** Every fifth floor ends with a champion fight. Reach the exit after defeating it to claim victory or continue deeper. Champions cycle through three patterns by area: the **brute** charges after a telegraphed wind-up (Crypt, Plague Ward, ...), the **brood mother** calls in capped biter broods (Caverns, Carnival, ...), and the **warlock** keeps its distance and fires rings of bolts that walls block (Catacombs, Sunken Archive, ...). All three enrage at half health and attack faster.
+- **Floor events.** About 60% of regular floors hold one optional event, always on open floor you can reach before any door or gate: a **blood shrine** trades 120 health for an upgrade, a **supply cache** gives 80 health and a potion, and a **cursed idol** pays 400 points but speeds up every spawner on the floor. Events never appear on champion floors and never change the rest of the layout for a seed.
 - **Procedural floors** spanning 66 x 48 tiles, with rooms, spawners, supplies and hazards scaled to maintain density across 2.25 times the original map area. Layout algorithm and theme change every five floors:
 
   | Floors | Area | Layout | Area hazard | Enemy twist |
@@ -47,8 +55,9 @@ The start screen has a **Testing: start in** row to jump straight to any area.
 - **Scaling monsters.** Floor 1 keeps base stats; each later floor adds 10% of base mob health and 5% of base mob damage, without resetting between areas or after floor 50. Champions use the same curve instead of their old health bonus every five floors. Melee hits, arrows, bombs, balloons and reaper drains scale; environmental damage and potion effects do not. Reapers remain immune to shots and vanish after feeding on 180 health.
 - **More horde enemies.** Shieldbearers block shots from the direction they face, so flank them; summoners telegraph before calling in weak grunts, so focus them down.
 - **Every floor is guaranteed winnable.** The exit is in a locked vault, colored gates open from matching levers, and each lever, food and a potion for every reaper are reachable in the right order. The test suite plays hundreds of floors to check this.
-- **Per-run leveling.** Kills and smashed spawners earn XP; each level pauses for a pick of three upgrades.
-  - Explosive shots trade fire rate and piercing for area damage that can also destroy food or detonate floor potions; Ricochet trades damage for one wall bounce. These shot styles are mutually exclusive.
+- **Per-run leveling.** Kills and smashed spawners earn XP; each level pauses for a pick of three upgrades. Upgrades belong to **Firepower**, **Survival**, **Mobility** or **Utility** archetypes, and each card shows its archetype, rank change, tradeoff and the exact values it changes (for example `Fire delay 0.220s → 0.187s`). The run-end screen names your build from the archetype you invested in most.
+  - Explosive shots trade fire rate and piercing for area damage that can also destroy food or detonate floor potions; Ricochet trades damage for a wall bounce. These shot styles are mutually exclusive and are never offered together.
+  - Rare synergies unlock from what you already hold: Chain reaction (Explosive) widens explosions, Bank shot (Ricochet) adds a bounce, Iron gut (Hearty eater + Slow burn) makes food heal half as much again, and Momentum (two ranks of Fleet feet) speeds up your class ability.
   - Rare Surefooted, Antitoxin and Blast shield upgrades protect against specific hazards. Scavenger trades spawner XP for a chance of food; Potion alchemist recharges the class ability when using a potion but reduces its blast radius.
 - **Local potion blasts.** Using a potion clears enemies and hazards within 300 pixels of you, twice the radius of shooting a floor potion. Used potions damage spawners only within 150 pixels.
 
@@ -59,7 +68,8 @@ The start screen has a **Testing: start in** row to jump straight to any area.
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Typecheck, then build to `dist/` |
 | `npm run preview` | Serve the production build |
-| `npm test` | Floor generator test suite (Vitest) |
+| `npm test` | Test suite (Vitest): generator guarantees, combat, classes, upgrades, champions, events, challenges and a small difficulty sweep |
+| `npm run sweep` | Full difficulty sweep (about 80 seconds): a scripted bot plays seeds × depths × classes × upgrade paths and prints survival and death sources |
 | `npm run typecheck` | `tsc --noEmit` |
 
 ## Project layout
@@ -71,21 +81,31 @@ src/
     rng.ts           seeded PRNG
     layouts.ts       one layout function per area
     generator.ts     vaults, gates/levers, item placement, area features
+    events.ts        optional floor events, overlaid after validation
   game/
     state.ts         the live floor (S) and newFloor()
-    constants.ts     palette, area themes, class stats
+    constants.ts     palette, area themes, class stats and abilities
+    difficulty.ts    mob scaling curves and champion tuning
     types.ts         shared types
     world.ts         collision, doors
     update.ts        per-frame simulation
-    enemies.ts       enemy AI
+    enemies.ts       enemy AI, including champion patterns
+    abilities.ts     class abilities (Bulwark, Quickstep, Nova, Blast mines)
+    floor-events.ts  shrine, cache and idol effects
+    challenge.ts     seeds, daily/weekly challenges, local leaderboard
     hazards.ts       area hazards and projectiles
     actions.ts       damage, kills, potions, spawning
-    progression.ts   XP and upgrades
+    progression.ts   XP, upgrades, archetypes and build names
     render.ts        canvas drawing
     hud.ts, flow.ts, input.ts, narrator.ts, dom.ts
 tests/
-  generator.test.ts
+  *.test.ts          Vitest suites
+  sim.ts             headless bot for difficulty sweeps
 ```
+
+### Balancing
+
+Champion timers and damage live in `BOSS` in `src/game/difficulty.ts`; mob scaling curves sit next to it. Class stats are `CLASSES` in `constants.ts`; upgrades and their rarities are `UPGRADES` in `progression.ts`. Every hit on the player is tallied by source in `S.hurtBy`. After changing a value, run `npm run sweep` before and after and compare the reports. The bot has no pathfinding, so read its survival rates relative to each other, not as absolutes.
 
 ## Deploying
 
