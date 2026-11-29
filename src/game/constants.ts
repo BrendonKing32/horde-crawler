@@ -1,3 +1,5 @@
+import { gameSettings } from "./settings";
+
 /** Tile size in world pixels. */
 export const T = 32;
 
@@ -73,4 +75,4 @@ export const hash = (x: number, y: number) => {
   return h ^ (h >>> 16);
 };
 
-export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reducedMotion = () => gameSettings.reducedEffects || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);

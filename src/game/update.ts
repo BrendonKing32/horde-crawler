@@ -4,9 +4,10 @@ import { blast, hitCoffin, hitGen, hurt, killEnemy, spawnFrom, usePotion } from 
 import { updateEnemies } from "./enemies";
 import { bossClear, nextFloor, endRun } from "./flow";
 import { updateHazards } from "./hazards";
-import { input } from "./input";
+import { input, touchAim, touchRadius } from "./input";
 import { pop, say, sayOnce, tickNarrator } from "./narrator";
 import { openLevelUp } from "./progression";
+import { gameSettings } from "./settings";
 import { S } from "./state";
 import type { Shot } from "./types";
 import { move, movePlayer, solidAt } from "./world";
@@ -46,24 +47,19 @@ function updatePlayer(dt: number) {
   if (k.has("a") || k.has("arrowleft")) ix--;
   if (k.has("s") || k.has("arrowdown")) iy++;
   if (k.has("w") || k.has("arrowup")) iy--;
-  if (input.joy) { ix += (input.joy.x - input.joy.ox) / 50; iy += (input.joy.y - input.joy.oy) / 50; }
-  const touchAiming = !!input.aimJoy && Math.hypot(input.aimJoy.x - input.aimJoy.ox, input.aimJoy.y - input.aimJoy.oy) > 12;
+  if (input.joy) { ix += (input.joy.x - input.joy.ox) / touchRadius(); iy += (input.joy.y - input.joy.oy) / touchRadius(); }
+  input.aimDirection = gameSettings.aimStyle === "pointer" ? touchAim(input.aimJoy) : null;
   const L = Math.hypot(ix, iy);
   if (L > 0.25) {
     const n = Math.min(L, 1);
     ix /= L; iy /= L;
-    if (!input.aim && !touchAiming) p.face = { x: ix, y: iy };
+    if (gameSettings.aimStyle === "movement" || (!input.aim && !input.aimDirection)) p.face = { x: ix, y: iy };
     const sp = p.st.speed * p.slowF * n * dt;
     movePlayer(ix * sp, 0);
     movePlayer(0, iy * sp);
   }
-  input.aimDirection = null;
-  if (input.aimJoy) {
-    const ax = input.aimJoy.x - input.aimJoy.ox, ay = input.aimJoy.y - input.aimJoy.oy, m = Math.hypot(ax, ay);
-    if (m > 12) input.aimDirection = { x: ax / m, y: ay / m };
-  }
   if (input.aimDirection) p.face = input.aimDirection;
-  else if (input.aim) {
+  else if (gameSettings.aimStyle === "pointer" && input.aim) {
     const ax = input.aim.x - p.x, ay = input.aim.y - p.y, m = Math.hypot(ax, ay);
     if (m > 1) p.face = { x: ax / m, y: ay / m };
   }

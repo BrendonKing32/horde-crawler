@@ -15,7 +15,6 @@ let reduce = false;
 export function initCanvas(canvas: HTMLCanvasElement) {
   cv = canvas;
   ctx = canvas.getContext("2d")!;
-  reduce = reducedMotion();
   const resize = () => {
     const r = cv.getBoundingClientRect();
     dpr = Math.min(devicePixelRatio || 1, 2);
@@ -28,6 +27,7 @@ export function initCanvas(canvas: HTMLCanvasElement) {
 }
 
 export function render() {
+  reduce = reducedMotion();
   const p = S.p, now = performance.now() / 1000;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = C.void;
@@ -121,7 +121,7 @@ function drawWall(x: number, y: number, now: number) {
         ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(px, py + T / 2 - 1, T, 2);
         ctx.fillStyle = B.hi; ctx.fillRect(px + 4, py + 5, 3, T - 8); ctx.fillRect(px + 20, py + 5, 3, T - 8);
         if (open) for (let i = 0; i < 2; i++) {
-          const on = !S.dark && !(S.flick && Math.floor(now * 10 + i + x) % 2), col = BULBS[(x * 2 + i) % 4];
+          const on = !S.dark && !(S.flick && !reduce && Math.floor(now * 10 + i + x) % 2), col = BULBS[(x * 2 + i) % 4];
           ctx.fillStyle = on ? col : "#2a2230";
           ctx.beginPath(); ctx.arc(px + 8 + i * 16, py + T - 6, 2.6, 0, 7); ctx.fill();
           if (on) { ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(px + 8 + i * 16, py + T - 6, 7, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }

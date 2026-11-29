@@ -5,6 +5,7 @@ import { updateEnemies } from "../src/game/enemies";
 import { updateHazards } from "../src/game/hazards";
 import { input } from "../src/game/input";
 import { eligibleUpgrades, UPGRADES } from "../src/game/progression";
+import { DEFAULT_SETTINGS, gameSettings } from "../src/game/settings";
 import type { Enemy } from "../src/game/types";
 import { update } from "../src/game/update";
 import { blocked } from "../src/game/world";
@@ -14,6 +15,8 @@ vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi
 
 afterEach(() => {
   input.keys.clear();
+  input.joy = null; input.aimJoy = null; input.aim = null; input.aimDirection = null;
+  Object.assign(gameSettings, DEFAULT_SETTINGS);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -21,6 +24,45 @@ afterEach(() => {
 function enemy(x: number, y: number, type: Enemy["type"] = "biter"): Enemy {
   return { type, x, y, r: 6, hp: type === "reaper" ? Infinity : 100, speed: 0, cd: 10, side: 1, dead: false };
 }
+
+describe("input preferences", () => {
+  it("changes movement and aim joystick sensitivity", () => {
+    const world = combatFloor(1);
+    input.joy = { id: 1, ox: 0, oy: 0, x: 15, y: 0 };
+    input.aimJoy = { id: 2, ox: 0, oy: 0, x: 0, y: 10 };
+    gameSettings.touchSensitivity = "low";
+    const start = world.p.x;
+    update(0.01);
+    expect(world.p.x).toBe(start);
+    expect(input.aimDirection).toBeNull();
+    gameSettings.touchSensitivity = "high";
+    update(0.01);
+    expect(world.p.x).toBeGreaterThan(start);
+    expect(input.aimDirection).toEqual({ x: 0, y: 1 });
+    expect(world.p.face).toEqual({ x: 0, y: 1 });
+  });
+
+  it("aims in the movement direction when selected, ignoring pointer aim", () => {
+    const world = combatFloor(1);
+    gameSettings.aimStyle = "movement";
+    input.aim = { x: world.p.x, y: world.p.y + 100 };
+    input.aimJoy = { id: 2, ox: 0, oy: 0, x: 0, y: 50 };
+    input.keys.add("d");
+    update(0.01);
+    expect(world.p.face).toEqual({ x: 1, y: 0 });
+  });
+
+  it("reduces potion flashes without changing their effects", () => {
+    const world = combatFloor(1);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    gameSettings.reducedEffects = true;
+    world.enemies = [enemy(world.p.x + 10, world.p.y)];
+    usePotion();
+    expect(world.flash).toBe(0.2);
+    expect(world.enemies[0].dead).toBe(true);
+    expect(world.p.potions).toBe(0);
+  });
+});
 
 function combatFloor(depth: number) {
   const previousDepth = settings.startDepth;
