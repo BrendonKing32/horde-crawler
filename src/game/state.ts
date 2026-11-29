@@ -6,6 +6,13 @@ import type { Carry, Coffin, Lever, Pickup, PickupType, Spawner, Trap, Vec, Worl
 /** The live floor. Reassigned by newFloor(); other modules read it through this live binding. */
 export let S: World;
 
+/** Pause only active play; other overlays own their state transitions. */
+export function setPaused(paused: boolean): boolean {
+  if (S.state !== (paused ? "play" : "paused")) return false;
+  S.state = paused ? "paused" : "play";
+  return true;
+}
+
 /** Choices made on the start screen. */
 export const settings = {
   cls: "warden" as ClassId,

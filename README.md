@@ -23,6 +23,7 @@ Open the URL Vite prints. Controls:
 | Pick class / upgrade | 1, 2, 3 | Tap |
 
 The start screen has a **Testing: start in** row to jump straight to any area.
+Its settings are saved locally across reloads and runs: reduced effects, aim style, and touch sensitivity can be adjusted there. Reduced effects also respects the system reduced-motion preference. The sound setting is saved for future audio; the game currently has no sound.
 
 ## What's in it
 
