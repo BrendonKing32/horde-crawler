@@ -3,6 +3,7 @@ import { C, PAIR, T } from "./constants";
 import { updateMines, useAbility } from "./abilities";
 import { blast, hitCoffin, hitGen, hurt, killEnemy, spawnFrom, usePotion } from "./actions";
 import { updateEnemies } from "./enemies";
+import { EVENT_COST, updateEvent } from "./floor-events";
 import { bossClear, nextFloor, endRun } from "./flow";
 import { updateHazards } from "./hazards";
 import { input } from "./input";
@@ -31,6 +32,7 @@ export function update(dt: number) {
   updateEnemies(dt);
   updateHazards(dt);
   updateLeversAndPickups();
+  updateEvent();
   healthWarnings();
   updateEffects(dt);
 
@@ -199,7 +201,7 @@ function updateSpawners(dt: number) {
     g.hit = Math.max(0, g.hit - dt);
     g.t -= dt;
     if (g.t > 0) continue;
-    g.t = (2.8 - g.tier * 0.5) * 0.65 * (0.7 + Math.random() * 0.6) * (S.area.style === "desert" ? 0.45 : 1);
+    g.t = (2.8 - g.tier * 0.5) * 0.65 * (0.7 + Math.random() * 0.6) * (S.area.style === "desert" ? 0.45 : 1) * (S.curse ? EVENT_COST.curseRate : 1);
     if (Math.hypot(g.x - p.x, g.y - p.y) < 11 * T && S.enemies.length < 130) spawnFrom(g);
   }
 }

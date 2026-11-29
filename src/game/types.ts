@@ -1,5 +1,6 @@
 import type { AreaTheme, ClassStats } from "./constants";
 import type { BossPattern } from "./difficulty";
+import type { EventKind } from "../gen/events";
 
 export interface Vec { x: number; y: number }
 
@@ -110,6 +111,8 @@ export interface Spawner extends Vec {
 
 export type PickupType = "F" | "O" | "K" | "$";
 export interface Pickup extends Vec { type: PickupType; alive: boolean }
+/** One optional floor event (shrine, cache, idol), used at most once. */
+export interface FloorEvent extends Vec { kind: EventKind; tx: number; ty: number; used: boolean }
 export interface Lever extends Vec { id: number; on: boolean }
 export interface Coffin extends Vec { tx: number; ty: number; hp: number; alive: boolean; hit: number }
 export interface Trap extends Vec {
@@ -144,7 +147,7 @@ export interface Camera { x: number; y: number; w: number; h: number }
 /** Where player damage came from; tallied per floor in World.hurtBy. */
 export type DamageSource =
   | "drain" | "grunt" | "biter" | "shieldbearer" | "reaper" | "boss" | "champion bolt"
-  | "arrow" | "bomb" | "balloon" | "bile" | "poison" | "rock" | "spikes" | "press";
+  | "arrow" | "bomb" | "balloon" | "bile" | "poison" | "rock" | "spikes" | "press" | "shrine";
 
 export type GameState = "ready" | "play" | "paused" | "levelup" | "bossclear" | "over";
 
@@ -218,6 +221,9 @@ export interface World {
   flick: boolean;
   bossFloor: boolean;
   bossDefeated: boolean;
+  event: FloorEvent | null;
+  /** Cursed idol taken: spawners run faster for the rest of the floor. */
+  curse: boolean;
   /** Health actually lost this floor, by source. */
   hurtBy: Partial<Record<DamageSource, number>>;
 }

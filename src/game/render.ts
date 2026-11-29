@@ -281,6 +281,7 @@ function drawFloorObjects(now: number) {
       else { ctx.fillStyle = tr.warn && (reduce || Math.floor(now * 12) % 2) ? C.blood : "#070909"; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
     }
   }
+  if (S.event && inView(S.event.x, S.event.y)) drawEvent(now);
   for (const m of S.mines) {
     if (!inView(m.x, m.y)) continue;
     const armed = m.arm <= 0;
@@ -328,6 +329,28 @@ function drawFloorObjects(now: number) {
     ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(px + 2, py - 6, T - 4, 3);
     ctx.fillStyle = C.blood; ctx.fillRect(px + 2, py - 6, ((T - 4) * g.hp) / g.max, 3);
   }
+}
+
+/** Each event has its own shape and a text label, so it reads without colour. Used events go dark. */
+function drawEvent(now: number) {
+  const e = S.event!, { x, y } = e, glow = e.used || reduce ? 0 : 0.1 + 0.06 * Math.sin(now * 3);
+  const col = e.kind === "shrine" ? C.blood : e.kind === "cache" ? C.life : C.wisp;
+  ctx.globalAlpha = e.used ? 0.35 : 1;
+  if (glow) { ctx.fillStyle = col; ctx.globalAlpha = glow; ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.fillStyle = "#1d1a22"; ctx.strokeStyle = col; ctx.lineWidth = 2;
+  if (e.kind === "shrine") { // altar with a drop
+    ctx.fillRect(x - 11, y + 2, 22, 8); ctx.strokeRect(x - 11, y + 2, 22, 8);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.quadraticCurveTo(x + 6, y - 2, x, y); ctx.quadraticCurveTo(x - 6, y - 2, x, y - 12); ctx.fill();
+  } else if (e.kind === "cache") { // crate
+    ctx.fillRect(x - 10, y - 8, 20, 16); ctx.strokeRect(x - 10, y - 8, 20, 16);
+    ctx.beginPath(); ctx.moveTo(x - 10, y - 8); ctx.lineTo(x + 10, y + 8); ctx.moveTo(x + 10, y - 8); ctx.lineTo(x - 10, y + 8); ctx.stroke();
+  } else { // idol
+    ctx.beginPath(); ctx.moveTo(x - 7, y + 10); ctx.lineTo(x - 5, y - 6); ctx.lineTo(x, y - 12); ctx.lineTo(x + 5, y - 6); ctx.lineTo(x + 7, y + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillRect(x - 3, y - 5, 2, 2); ctx.fillRect(x + 1, y - 5, 2, 2);
+  }
+  ctx.fillStyle = col; ctx.font = `700 8px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+  ctx.fillText(e.used ? "USED" : e.kind === "shrine" ? "SHRINE" : e.kind === "cache" ? "CACHE" : "IDOL", x, y + 20);
+  ctx.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------- enemies

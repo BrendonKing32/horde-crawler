@@ -25,7 +25,9 @@ bindInput(stage, {
     }
     if (S.state === "paused" && k === "tab") { $("goResume").focus(); return true; }
     if (S.state === "levelup" && ["1", "2", "3"].includes(k)) { chooseUpgrade(Number(k) - 1); return true; }
-    if (S.state !== "play" && !$("ovStart").hidden) {
+    // typing a seed must not pick a class
+    const typing = document.activeElement instanceof HTMLInputElement;
+    if (S.state !== "play" && !$("ovStart").hidden && !typing) {
       const cls = CLASS_ORDER[Number(k) - 1];
       if (cls) pickClass(cls);
     }
