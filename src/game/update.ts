@@ -108,12 +108,19 @@ function updatePlayer(dt: number) {
 function encounterTips() {
   const p = S.p;
   const near = (x: number, y: number, distance = 5 * T) => Math.hypot(x - p.x, y - p.y) < distance;
+  const px = Math.floor(p.x / T), py = Math.floor(p.y / T);
+  let gateNearby = false;
+  if (!S.feedback.tips.gate) {
+    for (let y = py - 5; y <= py + 5 && !gateNearby; y++) for (let x = px - 5; x <= px + 5; x++) {
+      const tile = S.grid[y]?.[x];
+      if (tile && GATES.includes(tile) && near((x + 0.5) * T, (y + 0.5) * T)) { gateNearby = true; break; }
+    }
+  }
   if (S.gens.some((g) => g.alive && near(g.x, g.y)))
     tutorial("spawner", "Shoot spawners to stop the monsters they produce.");
   if (S.coffins.some((c) => c.alive && near(c.x, c.y)))
     tutorial("coffin", "Shoot coffins for supplies, but beware what may emerge.");
-  if (S.levers.some((l) => !l.on && near(l.x, l.y)) ||
-      S.grid.some((row, y) => row.some((c, x) => GATES.includes(c) && near((x + 0.5) * T, (y + 0.5) * T))))
+  if (gateNearby || S.levers.some((l) => !l.on && near(l.x, l.y)))
     tutorial("gate", "Walk over a lever to open its matching numbered gate.");
   if (S.pickups.some((k) => k.alive && k.type === "F" && near(k.x, k.y)))
     tutorial("food", "Walk over food to restore health. Shots destroy it.");
