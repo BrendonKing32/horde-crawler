@@ -6,9 +6,10 @@ import { BOSS_TIP, type ClassId } from "./constants";
 import { $, fmtTime } from "./dom";
 import { releaseInput, releaseTouch } from "./input";
 import { resetTutorial, say, tutorial } from "./narrator";
-import { buildName } from "./progression";
+import { buildName, upgradeById } from "./progression";
 import { gameSettings, saveSettings, type GameSettings } from "./settings";
 import { S, newFloor, setPaused, settings } from "./state";
+import { loadClass, loadRuns, saveClass, saveRun, type RunSummary } from "./storage";
 
 export function pauseRun() {
   if (!setPaused(true)) return;
@@ -74,6 +75,12 @@ export function bossClear() {
 }
 
 export function endRun(won: boolean) {
+  if (S.state === "over") return;
+  const saved = saveRun({
+    endedAt: Date.now(), score: S.p.score, floor: S.depth, time: S.time, kills: S.kills,
+    spawners: S.smashed, level: S.p.level, cls: settings.cls, upgrades: { ...S.p.ups },
+    reason: won ? "victory" : "death", ...(settings.challenge ? { challenge: settings.challenge.label } : {}),
+  });
   S.state = "over";
   releaseTouch();
   $("ovBoss").hidden = true;
@@ -97,6 +104,7 @@ export function endRun(won: boolean) {
   const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   $("rRecap").textContent = `Opened ${count(f.gates, "gate")} and found ${count(f.keys, "key")}. Ate ${f.food} food${f.foodLost ? ` and shot ${f.foodLost}` : ""}; used ${count(f.potions, "potion")}, stopped ${count(f.reapers, "reaper")}, and defeated ${count(f.bosses, "champion")}.`;
   resetTutorial();
+  $("saveNotice").hidden = saved;
   $("ovEnd").hidden = false;
   $("goAgain").focus();
 }
@@ -152,6 +160,46 @@ async function copySeed(button: HTMLElement) {
 export function pickClass(c: ClassId) {
   settings.cls = c;
   document.querySelectorAll<HTMLElement>(".cls[data-cls]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cls === c)));
+  saveClass(c);
+}
+
+function renderRuns(id: string, runs: RunSummary[]) {
+  const list = $(id);
+  list.replaceChildren();
+  for (const run of runs) {
+    const item = document.createElement("li"), heading = document.createElement("b");
+    const details = document.createElement("span"), build = document.createElement("span");
+    heading.textContent = `${run.score} points · floor ${run.floor} · ${run.cls[0].toUpperCase()}${run.cls.slice(1)}${run.challenge ? ` · ${run.challenge}` : ""}`;
+    details.textContent = `${run.reason === "victory" ? "Victory" : "Out of health"} · ${fmtTime(run.time)} · ${run.kills} kills · ${run.spawners} spawners · level ${run.level} · ${new Date(run.endedAt).toLocaleDateString()}`;
+    const names = Object.entries(run.upgrades).map(([id, rank]) => `${upgradeById(id)?.name ?? id} ×${rank}`);
+    build.textContent = `${buildName(run.upgrades)} · upgrades: ${names.length ? names.join(", ") : "none"}`;
+    item.append(heading, details, build);
+    list.append(item);
+  }
+}
+
+/** Swap an overlay for the run history and back again. */
+function bindHistory() {
+  let source = "ovStart";
+  const open = (from: string) => {
+    source = from;
+    const { runs, available } = loadRuns();
+    renderRuns("highScores", runs.highScores);
+    renderRuns("runHistory", runs.history);
+    $("scoresEmpty").hidden = runs.highScores.length > 0;
+    $("historyEmpty").hidden = runs.history.length > 0;
+    $("historyNotice").hidden = available;
+    $(from).hidden = true;
+    $("ovHistory").hidden = false;
+    $("closeHistory").focus();
+  };
+  $("startHistory").addEventListener("click", () => open("ovStart"));
+  $("endHistory").addEventListener("click", () => open("ovEnd"));
+  $("closeHistory").addEventListener("click", () => {
+    $("ovHistory").hidden = true;
+    $(source).hidden = false;
+    $(source === "ovStart" ? "startHistory" : "endHistory").focus();
+  });
 }
 
 /** Area shortcuts are a development aid: hidden in production builds, so real runs start on floor 1. */
@@ -198,6 +246,9 @@ export function bindScreens() {
     saveSettings(gameSettings);
   });
   bindTestAreas();
+  bindHistory();
+  const storedClass = loadClass();
+  if (storedClass) pickClass(storedClass);
   document.querySelectorAll<HTMLElement>(".cls[data-cls]").forEach((b) => b.addEventListener("click", () => pickClass(b.dataset.cls as ClassId)));
   $("goClass").addEventListener("click", () => { $("ovEnd").hidden = true; $("ovStart").hidden = false; showBoard(); refreshReplay(); $("goStart").focus(); });
   const seedIn = $<HTMLInputElement>("seedIn");
