@@ -99,4 +99,5 @@ export const hash = (x: number, y: number) => {
   return h ^ (h >>> 16);
 };
 
-export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** False where matchMedia is unavailable (headless simulation). */
+export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -1,4 +1,5 @@
 import type { AreaTheme, ClassStats } from "./constants";
+import type { BossPattern } from "./difficulty";
 
 export interface Vec { x: number; y: number }
 
@@ -86,6 +87,13 @@ export interface Enemy extends Vec {
   chargeX?: number;
   chargeY?: number;
   sporeCd?: number;
+  // champion
+  pattern?: BossPattern;
+  enraged?: boolean;
+  castCd?: number;
+  castWind?: number;
+  /** Called in by a champion; counts toward its brood cap. */
+  minion?: boolean;
 }
 
 export interface Spawner extends Vec {
@@ -122,7 +130,7 @@ export interface Shot extends Vec {
 }
 /** Sapper mine: arms after `arm` seconds, then blows when an enemy steps close. */
 export interface Mine extends Vec { arm: number; dead?: boolean }
-export interface EnemyShot extends Vec { vx: number; vy: number; life: number }
+export interface EnemyShot extends Vec { vx: number; vy: number; life: number; /** Damage source for attribution; archers by default. */ src?: DamageSource }
 export interface Bomb { sx: number; sy: number; tx: number; ty: number; t: number; dur: number; dead?: boolean }
 export interface Balloon extends Vec { vx: number; vy: number; t: number; c: string; dead?: boolean }
 export interface Cloud extends Vec { t: number; r: number; seed: number }
@@ -132,6 +140,11 @@ export interface Pop extends Vec { text: string; color: string; t: number }
 export interface Boom extends Vec { t: number }
 export interface GateOpening { tx: number; ty: number; id: number; t: number }
 export interface Camera { x: number; y: number; w: number; h: number }
+
+/** Where player damage came from; tallied per floor in World.hurtBy. */
+export type DamageSource =
+  | "drain" | "grunt" | "biter" | "shieldbearer" | "reaper" | "boss" | "champion bolt"
+  | "arrow" | "bomb" | "balloon" | "bile" | "poison" | "rock" | "spikes" | "press";
 
 export type GameState = "ready" | "play" | "paused" | "levelup" | "bossclear" | "over";
 
@@ -205,4 +218,6 @@ export interface World {
   flick: boolean;
   bossFloor: boolean;
   bossDefeated: boolean;
+  /** Health actually lost this floor, by source. */
+  hurtBy: Partial<Record<DamageSource, number>>;
 }

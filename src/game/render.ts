@@ -408,21 +408,41 @@ function drawReaper(e: Enemy, ux: number, now: number) {
   ctx.globalAlpha = 1;
 }
 
+const BOSS_LOOK = {
+  brute: { body: "#7f263b", rim: "#e76a73", ring: "242,165,65" },
+  warlock: { body: "#3d2a6b", rim: "#b59cff", ring: "201,182,255" },
+  brood: { body: "#3f4a1c", rim: "#b9d36a", ring: "185,211,106" },
+} as const;
+
+/** Champions differ in shape (horns, hood, egg sacs), not only colour; wind-ups draw a ring. */
 function drawBoss(e: Enemy, now: number) {
+  const pattern = e.pattern ?? "brute", look = BOSS_LOOK[pattern];
   const pulse = reduce ? 0 : Math.sin(now * 5) * 2;
-  if ((e.chargeWind || 0) > 0) {
-    ctx.strokeStyle = `rgba(242,165,65,${0.35 + (e.chargeWind || 0) * 0.5})`;
+  const wind = (pattern === "brute" ? e.chargeWind : e.castWind) || 0;
+  if (wind > 0) {
+    ctx.strokeStyle = `rgba(${look.ring},${0.35 + wind * 0.5})`;
     ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.stroke();
+    if (pattern !== "brute") { ctx.beginPath(); ctx.arc(e.x, e.y, 34 + pulse, 0, 7); ctx.stroke(); }
   }
-  ctx.fillStyle = "rgba(214,67,91,.2)"; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.fill();
-  ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : "#7f263b";
+  ctx.fillStyle = `rgba(${look.ring},.14)`; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.fill();
+  ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : look.body;
   ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill();
-  ctx.strokeStyle = "#e76a73"; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.fillStyle = "#401322";
-  ctx.beginPath(); ctx.moveTo(e.x - 10, e.y - 9); ctx.lineTo(e.x - 18, e.y - 25); ctx.lineTo(e.x - 3, e.y - 16); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(e.x + 10, e.y - 9); ctx.lineTo(e.x + 18, e.y - 25); ctx.lineTo(e.x + 3, e.y - 16); ctx.fill();
-  ctx.fillStyle = C.torch;
+  ctx.strokeStyle = look.rim; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = "#1c1224";
+  if (pattern === "brute") { // horns
+    ctx.beginPath(); ctx.moveTo(e.x - 10, e.y - 9); ctx.lineTo(e.x - 18, e.y - 25); ctx.lineTo(e.x - 3, e.y - 16); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(e.x + 10, e.y - 9); ctx.lineTo(e.x + 18, e.y - 25); ctx.lineTo(e.x + 3, e.y - 16); ctx.fill();
+  } else if (pattern === "warlock") { // hood and orbiting runes
+    ctx.beginPath(); ctx.moveTo(e.x - 13, e.y - 8); ctx.lineTo(e.x, e.y - 28); ctx.lineTo(e.x + 13, e.y - 8); ctx.fill();
+    ctx.fillStyle = look.rim;
+    for (let i = 0; i < 3; i++) { const a = (reduce ? 0 : now * 1.6) + i * 2.09; ctx.fillRect(e.x + Math.cos(a) * 23 - 2, e.y + Math.sin(a) * 23 - 2, 4, 4); }
+  } else { // egg sacs
+    ctx.fillStyle = "#c9d98f";
+    for (const [dx, dy] of [[-12, 10], [0, 15], [12, 10]]) { ctx.beginPath(); ctx.arc(e.x + dx, e.y + dy, 4.5, 0, 7); ctx.fill(); }
+  }
+  ctx.fillStyle = e.enraged ? C.blood : C.torch;
   ctx.fillRect(e.x - 7, e.y - 3, 4, 4); ctx.fillRect(e.x + 3, e.y - 3, 4, 4);
+  if (e.enraged) { ctx.fillStyle = C.blood; ctx.font = `700 9px ${DISPLAY_FONT}`; ctx.textAlign = "center"; ctx.fillText("ENRAGED", e.x, e.y - 33); }
   ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(e.x - 20, e.y - 29, 40, 4);
   ctx.fillStyle = C.blood; ctx.fillRect(e.x - 20, e.y - 29, 40 * Math.max(0, e.hp) / (e.maxHp || e.hp), 4);
 }

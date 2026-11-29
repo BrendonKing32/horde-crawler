@@ -1,7 +1,7 @@
 import { AREA, LEVERS, areaOf, buildFloor } from "../gen/generator";
 import { AREAS, CLASSES, T, type ClassId } from "./constants";
-import { mobHealth } from "./difficulty";
-import type { Carry, Coffin, Lever, Pickup, PickupType, PlayerStats, Spawner, Trap, Vec, World } from "./types";
+import { BOSS, bossHealth, bossPattern } from "./difficulty";
+import type { Carry, Coffin, Enemy, Lever, Pickup, PickupType, PlayerStats, Spawner, Trap, Vec, World } from "./types";
 
 /** The live floor. Reassigned by newFloor(); other modules read it through this live binding. */
 export let S: World;
@@ -23,6 +23,16 @@ export const settings = {
 
 /** Fresh per-run stats for a class: its base stats plus upgrade-only defaults. */
 export const baseStats = (cls: ClassId): PlayerStats => ({ ...CLASSES[cls], food: 100, drain: 1, split: 0, pierce: 0, blast: 48, bounces: 1 });
+
+/** The floor's one champion. Its pattern comes from the area; health from the depth curve. */
+export function makeChampion(depth: number, x: number, y: number): Enemy {
+  const hp = bossHealth(depth), pattern = bossPattern(depth);
+  const first = pattern === "brute" ? BOSS.brute.firstCharge : BOSS[pattern].firstCast;
+  return {
+    type: "boss", pattern, r: BOSS.radius, hp, maxHp: hp, speed: BOSS.speed, x, y, cd: 0, side: 1, dead: false,
+    ...(pattern === "brute" ? { chargeCd: first } : { castCd: first }),
+  };
+}
 
 /** Build a floor. Without `carry` this starts a fresh run with a new seed. */
 export function newFloor(carry?: Carry): World {
@@ -107,7 +117,7 @@ export function newFloor(carry?: Carry): World {
     time: carry ? carry.time : 0, drain: 0, flash: 0,
     kills: carry ? carry.kills : 0, smashed: carry ? carry.smashed : 0, pending: carry ? carry.pending : 0,
     said: {}, lockSay: 0, reaperTip: 0, rockT: 4, shelfT: 5, lightsT: 10, dark: false, flick: false,
-    bossFloor: depth % 5 === 0, bossDefeated: false,
+    bossFloor: depth % 5 === 0, bossDefeated: false, hurtBy: {},
   };
   if (S.bossFloor && exit) {
     const tx = Math.floor(exit.x / T), ty = Math.floor(exit.y / T);
@@ -126,11 +136,7 @@ export function newFloor(carry?: Carry): World {
       )) &&
       !pickups.some((k) => Math.floor(k.x / T) === x && Math.floor(k.y / T) === y),
     ) ?? [tx, ty];
-    const hp = mobHealth(90, depth);
-    S.enemies.push({
-      type: "boss", r: 17, hp, maxHp: hp, speed: 58, x: bx * T + T / 2, y: by * T + T / 2,
-      cd: 0, side: 1, dead: false, chargeCd: 2.2,
-    });
+    S.enemies.push(makeChampion(depth, bx * T + T / 2, by * T + T / 2));
   }
   return S;
 }
