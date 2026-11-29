@@ -115,3 +115,5 @@ export const reducedMotion = () => {
   if (motionSource !== matchMedia) { motionSource = matchMedia; motionQuery = matchMedia("(prefers-reduced-motion: reduce)"); }
   return !!motionQuery?.matches;
 };
+/** Flashes and blinking: off with the flashing setting, and with reduced motion (which implies it). */
+export const reducedFlashing = () => gameSettings.reduceFlashing || reducedMotion();

@@ -9,7 +9,7 @@ import { releaseInput, releaseTouch } from "./input";
 import { resetTutorial, say, tutorial } from "./narrator";
 import { buildName, upgradeById } from "./progression";
 import { MODIFIERS } from "./meta";
-import { gameSettings, saveSettings, type GameSettings } from "./settings";
+import { gameSettings, saveSettings, type GameSettings, type TextScale } from "./settings";
 import { S, newFloor, setPaused, settings } from "./state";
 import { loadClass, loadRuns, saveClass, saveRun, type RunSummary } from "./storage";
 
@@ -241,6 +241,20 @@ export function bindScreens() {
   sensitivity.value = gameSettings.touchSensitivity;
   const applyEffects = () => document.documentElement.classList.toggle("reduced-effects", gameSettings.reducedEffects);
   applyEffects();
+  const flashing = $<HTMLInputElement>("settingFlashing"), contrast = $<HTMLInputElement>("settingContrast");
+  const textScale = $<HTMLSelectElement>("settingTextScale");
+  flashing.checked = gameSettings.reduceFlashing;
+  contrast.checked = gameSettings.highContrast;
+  textScale.value = String(gameSettings.textScale);
+  const applyDisplay = () => {
+    const root = document.documentElement;
+    root.classList.toggle("high-contrast", gameSettings.highContrast);
+    root.style.setProperty("--ts-user", String(gameSettings.textScale));
+  };
+  applyDisplay();
+  flashing.addEventListener("change", () => { gameSettings.reduceFlashing = flashing.checked; saveSettings(gameSettings); });
+  contrast.addEventListener("change", () => { gameSettings.highContrast = contrast.checked; applyDisplay(); saveSettings(gameSettings); });
+  textScale.addEventListener("change", () => { gameSettings.textScale = Number(textScale.value) as TextScale; applyDisplay(); saveSettings(gameSettings); });
   sound.addEventListener("change", () => { gameSettings.sound = sound.checked; saveSettings(gameSettings); });
   effects.addEventListener("change", () => { gameSettings.reducedEffects = effects.checked; applyEffects(); saveSettings(gameSettings); });
   const joyHint = document.querySelector<HTMLElement>(".joyhint");

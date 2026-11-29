@@ -7,8 +7,8 @@
 </head>
 <body>
 <div class="app">
-  <div class="hud" aria-live="off">
-    <div class="hp"><span class="lbl">Health</span><span class="val" id="hpv">500</span><span class="lbl" id="hpWarning" hidden>Low · find food</span><div class="bar"><i id="hpb" style="width:100%"></i></div></div>
+  <div class="hud" role="region" aria-label="Run status" aria-live="off">
+    <div class="hp"><span class="lbl">Health</span><span class="val" id="hpv">500</span><span class="lbl" id="hpWarning" role="status" hidden>Low · find food</span><div class="bar"><i id="hpb" style="width:100%"></i></div></div>
     <div class="stats">
       <span class="stat"><span class="lbl">Floor</span><b id="fl">1</b></span>
       <span class="stat"><span class="lbl">Level</span><b id="lv">1</b><span class="xpbar" aria-hidden="true"><i id="xpb" style="width:0%"></i></span></span>
@@ -83,7 +83,17 @@
         <fieldset class="preferences">
           <legend class="lbl">Settings</legend>
           <label><input id="settingSound" type="checkbox"> Sound <span>(audio not yet available)</span></label>
-          <label><input id="settingEffects" type="checkbox"> Reduced effects</label>
+          <label><input id="settingEffects" type="checkbox"> Reduced motion <span>(also stops flashing)</span></label>
+          <label><input id="settingFlashing" type="checkbox"> Reduce flashing <span>(no screen flashes or blinking)</span></label>
+          <label><input id="settingContrast" type="checkbox"> High contrast</label>
+          <label for="settingTextScale">Text size
+            <select id="settingTextScale">
+              <option value="1">100%</option>
+              <option value="1.25">125%</option>
+              <option value="1.5">150%</option>
+              <option value="2">200%</option>
+            </select>
+          </label>
           <label for="settingAim">Aim style
             <select id="settingAim">
               <option value="pointer">Mouse / touch aim</option>
