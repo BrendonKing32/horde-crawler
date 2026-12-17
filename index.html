@@ -4,14 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dungeon Horde Crawler</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="A top-down horde dungeon crawler. Plays offline once installed.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Horde Crawler">
 </head>
 <body>
 <div class="app">
-  <div class="hud" aria-live="off">
-    <div class="hp"><span class="lbl">Health</span><span class="val" id="hpv">500</span><div class="bar"><i id="hpb" style="width:100%"></i></div></div>
+  <div class="hud" role="region" aria-label="Run status" aria-live="off">
+    <div class="hp"><span class="lbl">Health</span><span class="val" id="hpv">500</span><span class="lbl" id="hpWarning" role="status" hidden>Low · find food</span><div class="bar"><i id="hpb" style="width:100%"></i></div></div>
     <div class="stats">
       <span class="stat"><span class="lbl">Floor</span><b id="fl">1</b></span>
       <span class="stat"><span class="lbl">Level</span><b id="lv">1</b><span class="xpbar" aria-hidden="true"><i id="xpb" style="width:0%"></i></span></span>
@@ -22,11 +26,18 @@
       <span class="stat"><span class="lbl">Ability</span><b id="ab">Bulwark ready</b></span>
       <span class="stat"><span class="lbl">Time</span><b id="tm">0:00</b></span>
     </div>
-    <span class="keyhint">Move <kbd>WASD</kbd> · Aim with mouse · Fire <kbd>Space</kbd> · Ability <kbd>E</kbd> · Potion <kbd>K</kbd></span>
+    <div class="objectives"><span><span class="lbl">Objective</span> <b id="objective">No active objective</b></span><span id="gateStatus"></span><span id="championStatus"></span></div>
+    <button class="go pause" id="bPause" type="button" hidden aria-controls="ovPause">Pause</button>
+    <span class="keyhint">Move <kbd>WASD</kbd> · Aim with mouse · Fire <kbd>Space</kbd> · Ability <kbd>E</kbd> · Potion <kbd>K</kbd> · Pause <kbd>P</kbd> / <kbd>Esc</kbd></span>
   </div>
-  <div class="stage" id="stage">
+  <div class="stage" id="stage" tabindex="-1" role="region" aria-label="Dungeon game">
     <canvas id="cv"></canvas>
-    <div class="say" id="say"></div>
+    <div class="map" aria-label="Floor map">
+      <canvas id="minimap" width="198" height="144" aria-label="Floor map: player, gates, levers, keys, vault doors, exit and champion"></canvas>
+      <div class="map-legend">@ you · G1–3/L1–3 matching gates/levers · K key · D door · X exit · B champion · LF life-force door · ! General</div>
+    </div>
+    <div class="say" id="say" aria-live="polite"></div>
+    <div class="tutorial" id="tutorial" role="status" hidden></div>
     <div class="joyhint">Drag left to move · right to aim</div>
     <div class="pad">
       <button class="b-pot" id="bPot" type="button" aria-label="Use potion">POT</button>
@@ -37,12 +48,31 @@
       <div class="card">
         <span class="tag">Prototype · procedural floors</span>
         <h1>Dungeon Horde Crawler</h1>
-        <p>Your health drains every second. Smash spawners, eat food, find keys and levers, and reach the exit to go deeper. Kills earn XP for upgrades. Only a potion stops the reaper, and don't shoot the food.</p>
+        <p>Health drains every second. Fight through the dungeon, find food, and reach the exit. Tips appear as you explore.</p>
         <div class="classes" role="group" aria-label="Choose a class">
           <button class="cls" type="button" data-cls="warden" aria-pressed="true" style="--c:var(--torch)"><b>Warden</b><span>Heavy armor, hard-hitting shots. Bulwark halves monster damage briefly. Press 1.</span></button>
           <button class="cls" type="button" data-cls="ranger" aria-pressed="false" style="--c:var(--ranger)"><b>Ranger</b><span>Fast, rapid long-range fire. Quickstep dashes through danger. Press 2.</span></button>
+          <button class="cls" type="button" data-cls="arcanist" aria-pressed="false" style="--c:var(--wisp)"><b>Arcanist</b><span>Steady mid-range bolts. Nova bursts piercing bolts in every direction, best from the middle of a horde. Press 3.</span></button>
+          <button class="cls" type="button" data-cls="sapper" aria-pressed="false" style="--c:var(--gold)"><b>Sapper</b><span>Weak shots, short cooldown. Blast mines arm after a moment and blow when monsters step close; up to three at once. Press 4.</span></button>
         </div>
-        <div class="areas" role="group" aria-label="Starting area for testing">
+        <div class="runopts">
+          <div class="seedrow">
+            <label class="lbl" for="seedIn">Seed</label>
+            <input id="seedIn" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="32" placeholder="random" aria-describedby="seedHint">
+            <button class="chip" type="button" id="lastSeed" hidden>Replay last</button>
+          </div>
+          <span class="hint" id="seedHint">Same seed, same floors. Leave blank for a random run.</span>
+          <div class="chips" role="group" aria-label="Run type">
+            <button class="chip" type="button" data-challenge="" aria-pressed="true">Free run</button>
+            <button class="chip" type="button" data-challenge="daily" aria-pressed="false">Daily challenge</button>
+            <button class="chip" type="button" data-challenge="weekly" aria-pressed="false">Weekly challenge</button>
+          </div>
+          <div class="board" id="board" hidden>
+            <span class="lbl" id="boardTitle">Daily</span>
+            <ol id="boardList"></ol>
+          </div>
+        </div>
+        <div class="areas" id="testAreas" role="group" aria-label="Starting area for testing" hidden>
           <span class="lbl">Testing: start in</span>
           <div class="chips">
             <button class="chip" type="button" data-depth="1" aria-pressed="true">Crypt · F1</button>
@@ -57,14 +87,54 @@
             <button class="chip" type="button" data-depth="46" aria-pressed="false">Shifting Desert · F46</button>
           </div>
         </div>
+        <fieldset class="preferences">
+          <legend class="lbl">Settings</legend>
+          <label><input id="settingSound" type="checkbox"> Sound <span>(audio not yet available)</span></label>
+          <label><input id="settingEffects" type="checkbox"> Reduced motion <span>(also stops flashing)</span></label>
+          <label><input id="settingFlashing" type="checkbox"> Reduce flashing <span>(no screen flashes or blinking)</span></label>
+          <label><input id="settingContrast" type="checkbox"> High contrast</label>
+          <label for="settingTextScale">Text size
+            <select id="settingTextScale">
+              <option value="1">100%</option>
+              <option value="1.25">125%</option>
+              <option value="1.5">150%</option>
+              <option value="2">200%</option>
+            </select>
+          </label>
+          <label for="settingAim">Aim style
+            <select id="settingAim">
+              <option value="pointer">Mouse / touch aim</option>
+              <option value="movement">Movement direction</option>
+            </select>
+          </label>
+          <label for="settingSensitivity">Touch sensitivity
+            <select id="settingSensitivity">
+              <option value="low">Low</option>
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+        </fieldset>
         <dl class="ctl">
           <dt>Move</dt><dd><kbd>WASD</kbd> or arrows · drag left side</dd>
           <dt>Aim</dt><dd>Mouse pointer · drag right side on touch</dd>
           <dt>Fire</dt><dd><kbd>Space</kbd> or <kbd>J</kbd> · mouse button · FIRE button</dd>
           <dt>Ability</dt><dd><kbd>E</kbd> · ability button</dd>
-          <dt>Potion</dt><dd><kbd>K</kbd> · POT button (clears the screen)</dd>
+          <dt>Potion</dt><dd><kbd>K</kbd> · POT button (blasts nearby enemies)</dd>
+          <dt>Pause</dt><dd><kbd>P</kbd> or <kbd>Esc</kbd> · Pause button</dd>
         </dl>
-        <button class="go" id="goStart" type="button">Start run</button>
+        <p class="modline" id="modLine" hidden></p>
+        <p class="pwa-note" id="pwaStart" role="status" hidden><span></span> <button class="chip" type="button" hidden>Reload to update</button></p>
+        <div class="row"><button class="go" id="goStart" type="button">Start run</button><button class="go alt" id="startHistory" type="button">Run history</button><button class="go alt" id="startAch" type="button">Achievements</button></div>
+      </div>
+    </div>
+    <div class="ov" id="ovPause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+      <div class="card">
+        <h2 id="pauseTitle">Run paused</h2>
+        <p>Your run is frozen. Resume when you're ready. Switching tabs also pauses the run.</p>
+        <p class="seedline">Seed <b id="pSeed">0</b> <button class="chip copy" type="button" data-copy="pSeed">Copy link</button></p>
+        <button class="go" id="goResume" type="button">Resume run</button>
+        <p>Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
       </div>
     </div>
     <div class="ov" id="ovLvl" hidden>
@@ -93,8 +163,47 @@
           <div><span class="lbl">Kills</span><b id="rKills">0</b></div>
           <div><span class="lbl">Spawners smashed</span><b id="rGens">0</b></div>
           <div><span class="lbl">Level</span><b id="rLvl">1</b></div>
+          <div class="wide"><span class="lbl">Build</span><b id="rBuild">Unshaped</b></div>
         </div>
-        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button></div>
+        <p id="rRecap"></p>
+        <p class="seedline">Seed <b id="eSeed">0</b> <button class="chip copy" type="button" data-copy="eSeed">Copy link</button></p>
+        <p id="eChallenge" hidden></p>
+        <p id="eAch" class="ach-earned" hidden></p>
+        <p id="saveNotice" hidden>Run could not be saved on this device.</p>
+        <p class="pwa-note" id="pwaEnd" role="status" hidden><span></span> <button class="chip" type="button" hidden>Reload to update</button></p>
+        <div class="row"><button class="go" id="goAgain" type="button">Run it again</button><button class="go alt" id="goClass" type="button">Change class</button><button class="go alt" id="endHistory" type="button">Run history</button><button class="go alt" id="endAch" type="button">Achievements</button></div>
+      </div>
+    </div>
+    <div class="ov" id="ovAch" hidden>
+      <div class="card history ach" role="dialog" aria-modal="true" aria-labelledby="achTitle">
+        <span class="tag">Saved on this device</span>
+        <h2 id="achTitle">Achievements</h2>
+        <p id="achCount"></p>
+        <ul id="achList"></ul>
+        <section>
+          <h3>Rewards</h3>
+          <p class="hint">Rewards are cosmetic or make runs harder. None of them change combat stats.</p>
+          <label for="achTrail">Player trail <select id="achTrail"></select></label>
+          <label for="achModifier">Starting modifier <select id="achModifier"></select></label>
+        </section>
+        <section>
+          <h3>Backup</h3>
+          <p class="hint">Copy your settings, run history and achievements as text, or paste a backup to restore it.</p>
+          <textarea id="backupText" rows="3" spellcheck="false" aria-label="Backup text"></textarea>
+          <div class="row"><button class="chip" id="backupExport" type="button">Copy backup</button><button class="chip" id="backupImport" type="button">Restore backup</button></div>
+          <p id="backupStatus" class="hint" role="status"></p>
+        </section>
+        <button class="go alt" id="closeAch" type="button">Back</button>
+      </div>
+    </div>
+    <div class="ov" id="ovHistory" hidden>
+      <div class="card history" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+        <span class="tag">Saved on this device</span>
+        <h2 id="historyTitle">Run history</h2>
+        <p id="historyNotice" hidden>Local storage is unavailable on this device.</p>
+        <section><h3>High scores</h3><ol id="highScores"></ol><p id="scoresEmpty">No high scores yet.</p></section>
+        <section><h3>Recent runs</h3><ol id="runHistory"></ol><p id="historyEmpty">No completed runs yet.</p></section>
+        <button class="go alt" id="closeHistory" type="button">Back</button>
       </div>
     </div>
   </div>

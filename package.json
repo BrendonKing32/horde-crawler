@@ -11,9 +11,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "sweep": "SWEEP=1 vitest run tests/sweep.test.ts"
   },
   "devDependencies": {
+    "@types/jsdom": "^21.1.7",
+    "axe-core": "^4.14.1",
+    "jsdom": "^25.0.1",
     "typescript": "~5.9.3",
     "vite": "^6.4.0",
     "vitest": "^4.1.12",

@@ -1,3 +1,5 @@
+import { gameSettings } from "./settings";
+
 /** Tile size in world pixels. */
 export const T = 32;
 
@@ -9,7 +11,13 @@ export const C = {
 } as const;
 export type ColorName = keyof typeof C;
 
-export const DISPLAY_FONT = '"Pixelify Sans","Courier New",monospace';
+/** Low / critical health thresholds shared by the HUD and narrator warnings. */
+export const HP_LOW = 150, HP_CRIT = 100;
+
+/** Champion guidance: every pattern telegraphs with a ring and a label before it acts. */
+export const BOSS_TIP = "Champion ahead: a ring and a warning mean it is winding up an attack. Defeat it to unlock the exit.";
+
+export const DISPLAY_FONT = '"Courier New",monospace';
 
 /** Gate/lever pair colours, indexed by gate number (a/x, b/y, c/z). */
 export const PAIR = [C.mana, C.ranger, C.rose];
@@ -45,7 +53,26 @@ export const AREAS: AreaTheme[] = [
   { name: "The Shifting Desert", style: "desert", wall: "#705133", hi: "#c3965e", a: "#654b31", b: "#715537", fleck: "#e5bf7c", shade: "22,13,6" },
 ];
 
-export type ClassId = "warden" | "ranger";
+export type ClassId = "warden" | "ranger" | "arcanist" | "sapper";
+export type AbilityId = "bulwark" | "quickstep" | "nova" | "mine";
+
+/** Start-screen order; also the number key that picks each class. */
+export const CLASS_ORDER: ClassId[] = ["warden", "ranger", "arcanist", "sapper"];
+
+export interface AbilityInfo {
+  name: string;
+  /** Short label for the touch button. */
+  button: string;
+  /** Narrator line when used. */
+  line: string;
+}
+
+export const ABILITIES: Record<AbilityId, AbilityInfo> = {
+  bulwark: { name: "Bulwark", button: "GUARD", line: "Bulwark. Monster hits are halved." },
+  quickstep: { name: "Quickstep", button: "DASH", line: "Quickstep. You dodge monster hits briefly." },
+  nova: { name: "Nova", button: "NOVA", line: "Nova. Bolts burst out in every direction." },
+  mine: { name: "Blast mine", button: "MINE", line: "Mine set. It arms in a moment." },
+};
 
 export interface ClassStats {
   hp: number;
@@ -58,12 +85,19 @@ export interface ClassStats {
   shotSpeed: number;
   /** Shot lifetime in seconds (range = shotSpeed * life). */
   life: number;
+  /** Seconds between class ability uses. */
+  abilityTime: number;
+  ability: AbilityId;
   color: ColorName;
 }
 
 export const CLASSES: Record<ClassId, ClassStats> = {
-  warden: { hp: 500, speed: 140, armor: 0.7, dmg: 2, cd: 0.22, shotSpeed: 420, life: 0.7, color: "torch" },
-  ranger: { hp: 420, speed: 205, armor: 1.3, dmg: 1, cd: 0.11, shotSpeed: 580, life: 0.85, color: "ranger" },
+  warden: { hp: 500, speed: 140, armor: 0.7, dmg: 2, cd: 0.22, shotSpeed: 420, life: 0.7, abilityTime: 7, ability: "bulwark", color: "torch" },
+  ranger: { hp: 420, speed: 205, armor: 1.3, dmg: 1, cd: 0.11, shotSpeed: 580, life: 0.85, abilityTime: 5, ability: "quickstep", color: "ranger" },
+  /** Steady mid-range caster; Nova rewards standing in the middle of the horde. */
+  arcanist: { hp: 450, speed: 165, armor: 1, dmg: 1, cd: 0.15, shotSpeed: 500, life: 0.8, abilityTime: 8, ability: "nova", color: "wisp" },
+  /** Weak direct fire; mines reward choosing where the horde will walk. */
+  sapper: { hp: 470, speed: 160, armor: 0.9, dmg: 1, cd: 0.17, shotSpeed: 450, life: 0.75, abilityTime: 3.5, ability: "mine", color: "gold" },
 };
 
 /** Cheap deterministic per-tile hash for texture variation. */
@@ -73,4 +107,13 @@ export const hash = (x: number, y: number) => {
   return h ^ (h >>> 16);
 };
 
-export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let motionQuery: MediaQueryList | null = null, motionSource: typeof matchMedia | null = null;
+/** Reuses one MediaQueryList per matchMedia function instead of querying every frame. */
+export const reducedMotion = () => {
+  if (gameSettings.reducedEffects) return true;
+  if (typeof matchMedia !== "function") return false;
+  if (motionSource !== matchMedia) { motionSource = matchMedia; motionQuery = matchMedia("(prefers-reduced-motion: reduce)"); }
+  return !!motionQuery?.matches;
+};
+/** Flashes and blinking: off with the flashing setting, and with reduced motion (which implies it). */
+export const reducedFlashing = () => gameSettings.reduceFlashing || reducedMotion();

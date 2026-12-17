@@ -7,7 +7,7 @@ import { newFloor, settings } from "../src/game/state";
 import { update } from "../src/game/update";
 import { move, solidAt } from "../src/game/world";
 
-vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn() }));
+vi.mock("../src/game/narrator", () => ({ say: vi.fn(), sayOnce: vi.fn(), pop: vi.fn(), tickNarrator: vi.fn(), tutorial: vi.fn(), resetTutorial: vi.fn(), tipSeen: vi.fn() }));
 
 describe("desert", () => {
   it("blocks movement but permits both sides to shoot over quicksand", () => {
@@ -15,6 +15,7 @@ describe("desert", () => {
     try {
       settings.startDepth = 46;
       const world = newFloor();
+      world.state = "play";
       world.grid = Array.from({ length: world.rows }, () => Array<string>(world.cols).fill("."));
       world.genAt.clear(); world.gens = []; world.pickups = []; world.enemies = [];
       world.exit = null; world.time = 0;
@@ -53,6 +54,7 @@ describe("desert", () => {
     try {
       settings.startDepth = 46;
       const world = newFloor();
+      world.state = "play";
       world.grid = Array.from({ length: world.rows }, () => Array<string>(world.cols).fill("."));
       world.genAt.clear(); world.pickups = []; world.enemies = []; world.exit = null;
       world.p.x = 5.5 * T; world.p.y = 5.5 * T;
@@ -74,7 +76,7 @@ describe("desert", () => {
     }
   });
 
-  it("spawns three-health archers that shoot across quicksand but not walls", () => {
+  it("spawns depth-scaled archers that shoot across quicksand but not walls", () => {
     const previousDepth = settings.startDepth;
     try {
       settings.startDepth = 46;
@@ -86,7 +88,7 @@ describe("desert", () => {
       spawnFrom(g);
       const archer = world.enemies[0];
       expect(archer.type).toBe("archer");
-      expect(archer.hp).toBe(3);
+      expect(archer.hp).toBeCloseTo(16.5);
       archer.x = 8.5 * T; archer.y = 5.5 * T; archer.throwCd = 0; archer.speed = 0;
       world.p.x = 5.5 * T; world.p.y = 5.5 * T;
       world.grid[5][7] = "Q";

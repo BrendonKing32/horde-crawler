@@ -1,20 +1,36 @@
-import { GATES } from "../gen/generator";
-import { BULBS, C, DISPLAY_FONT, PAIR, T, hash, reducedMotion } from "./constants";
+import { GATES, LIFE_DOOR } from "../gen/generator";
+import { BULBS, C, DISPLAY_FONT, PAIR, T, hash, reducedFlashing, reducedMotion } from "./constants";
+import { GENERAL } from "./difficulty";
+import { gameSettings } from "./settings";
+import { MINE_RADIUS } from "./abilities";
+import { inView } from "./actions";
 import { input } from "./input";
 import { blackoutRadii } from "./lighting";
 import { highTide, inAstralBeam } from "./area-mechanics";
-import { S } from "./state";
+import { TRAILS } from "./meta";
+import { S, settings } from "./state";
 import type { Enemy, Player } from "./types";
+import { generalsLeft, gridVersion } from "./world";
 
 let cv: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
+let mapCtx: CanvasRenderingContext2D | undefined;
+/** The minimap's tile layer, redrawn only when the layout changes (see gridVersion). */
+let mapTiles: HTMLCanvasElement | undefined, mapVersion = "";
+const mapGates = new Map<number, { x: number; y: number }>(), mapDoors: { x: number; y: number }[] = [];
+let mapLife: { x: number; y: number } | null = null;
 let dpr = 1, cw = 1, ch = 1, zoom = 1;
 let reduce = false;
+/** No flicker or blinking: blinking warnings are drawn steady instead. */
+let calm = false;
+
+export function initMinimap(canvas: HTMLCanvasElement) {
+  mapCtx = canvas.getContext("2d")!;
+}
 
 export function initCanvas(canvas: HTMLCanvasElement) {
   cv = canvas;
   ctx = canvas.getContext("2d")!;
-  reduce = reducedMotion();
   const resize = () => {
     const r = cv.getBoundingClientRect();
     dpr = Math.min(devicePixelRatio || 1, 2);
@@ -26,8 +42,16 @@ export function initCanvas(canvas: HTMLCanvasElement) {
   resize();
 }
 
+/** Animation clock: advances with real time except while paused. */
+let clock = 0, last: number | null = null;
+
 export function render() {
-  const p = S.p, now = performance.now() / 1000;
+  reduce = reducedMotion();
+  calm = reducedFlashing();
+  const t = performance.now() / 1000;
+  if (S.state !== "paused" && last !== null) clock += Math.min(0.05, t - last);
+  last = t;
+  const p = S.p, now = clock;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = C.void;
   ctx.fillRect(0, 0, cw, ch);
@@ -59,6 +83,48 @@ export function render() {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawScreenOverlays(camX, camY, now);
+  drawMinimap();
+}
+
+function drawMinimap() {
+  const scale = 3, m = mapCtx;
+  if (!m) return;
+  const version = gridVersion();
+  if (!mapTiles || version !== mapVersion) {
+    mapVersion = version;
+    mapTiles ??= document.createElement("canvas");
+    mapTiles.width = S.cols * scale; mapTiles.height = S.rows * scale;
+    const t = mapTiles.getContext("2d")!;
+    t.fillStyle = C.void; t.fillRect(0, 0, mapTiles.width, mapTiles.height);
+    mapGates.clear(); mapDoors.length = 0; mapLife = null;
+    for (let y = 0; y < S.rows; y++) for (let x = 0; x < S.cols; x++) {
+      const tile = S.grid[y][x], id = GATES.indexOf(tile);
+      if ("#tHQ".includes(tile)) continue;
+      t.fillStyle = id >= 0 ? PAIR[id] : tile === "D" ? C.gold : tile === LIFE_DOOR ? C.life : C.wallHi;
+      if (tile === LIFE_DOOR) mapLife ??= { x, y };
+      t.fillRect(x * scale, y * scale, scale, scale);
+      if (id >= 0 && !mapGates.has(id)) mapGates.set(id, { x, y });
+      if (tile === "D" && !mapDoors.some((d) => Math.abs(d.x - x) <= 1 && Math.abs(d.y - y) <= 1)) mapDoors.push({ x, y });
+    }
+  }
+  m.drawImage(mapTiles, 0, 0);
+  const gates = mapGates, doors = mapDoors;
+  const mark = (x: number, y: number, text: string, color: string) => {
+    // keep labels for edge tiles fully on the map
+    x = Math.min(Math.max(x, 8), S.cols * scale - 8); y = Math.min(Math.max(y, 6), S.rows * scale - 6);
+    m.font = "bold 10px monospace"; m.textAlign = "center"; m.textBaseline = "middle";
+    m.lineWidth = 3; m.strokeStyle = C.void; m.strokeText(text, x, y);
+    m.fillStyle = color; m.fillText(text, x, y);
+  };
+  for (const [id, pos] of gates) mark((pos.x + 0.5) * scale, (pos.y + 0.5) * scale, `G${id + 1}`, PAIR[id]);
+  for (const d of doors) mark((d.x + 0.5) * scale, (d.y + 0.5) * scale, "D", C.gold);
+  if (mapLife) mark((mapLife.x + 0.5) * scale, (mapLife.y + 0.5) * scale, "LF", C.life);
+  for (const l of S.levers) if (!l.on) mark(l.x / T * scale, l.y / T * scale, `L${l.id + 1}`, PAIR[l.id]);
+  for (const p of S.pickups) if (p.alive && p.type === "K") mark(p.x / T * scale, p.y / T * scale, "K", C.gold);
+  if (S.exit) mark(S.exit.x / T * scale, S.exit.y / T * scale, "X", C.torch);
+  for (const e of S.enemies) if (e.type === "boss" && !e.dead) mark(e.x / T * scale, e.y / T * scale, "B", C.blood);
+  for (const e of S.enemies) if (e.type === "general" && !e.dead) mark(e.x / T * scale, e.y / T * scale, "!", C.blood);
+  mark(S.p.x / T * scale, S.p.y / T * scale, "@", C.ink);
 }
 
 // ---------------------------------------------------------------- tiles
@@ -120,7 +186,7 @@ function drawWall(x: number, y: number, now: number) {
         ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(px, py + T / 2 - 1, T, 2);
         ctx.fillStyle = B.hi; ctx.fillRect(px + 4, py + 5, 3, T - 8); ctx.fillRect(px + 20, py + 5, 3, T - 8);
         if (open) for (let i = 0; i < 2; i++) {
-          const on = !S.dark && !(S.flick && Math.floor(now * 10 + i + x) % 2), col = BULBS[(x * 2 + i) % 4];
+          const on = !S.dark && !(S.flick && !calm && Math.floor(now * 10 + i + x) % 2), col = BULBS[(x * 2 + i) % 4];
           ctx.fillStyle = on ? col : "#2a2230";
           ctx.beginPath(); ctx.arc(px + 8 + i * 16, py + T - 6, 2.6, 0, 7); ctx.fill();
           if (on) { ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(px + 8 + i * 16, py + T - 6, 7, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
@@ -194,7 +260,7 @@ function drawFloor(x: number, y: number, c: string, now: number) {
   }
   if (S.pools.has(k)) {
     ctx.fillStyle = "rgba(110,150,36,.55)"; ctx.fillRect(px, py, T, T);
-    if (!reduce && (h + Math.floor(now * 2)) % 7 === 0) { ctx.fillStyle = "rgba(190,220,110,.65)"; ctx.beginPath(); ctx.arc(px + 8 + (h % 16), py + 8 + ((h >> 4) % 16), 2.5, 0, 7); ctx.fill(); }
+    if (!calm && (h + Math.floor(now * 2)) % 7 === 0) { ctx.fillStyle = "rgba(190,220,110,.65)"; ctx.beginPath(); ctx.arc(px + 8 + (h % 16), py + 8 + ((h >> 4) % 16), 2.5, 0, 7); ctx.fill(); }
   }
 
   // floor flecks per area
@@ -209,7 +275,14 @@ function drawFloor(x: number, y: number, c: string, now: number) {
     ctx.fillStyle = C.gold;
     for (let i = 0; i < 4; i++) ctx.fillRect(px + 5 + i * 7, py + 3, 3, T - 6);
     ctx.fillRect(px + 3, py + T / 2 - 2, T - 6, 4);
-  } else if (GATES.includes(c)) drawGate(px, py, PAIR[GATES.indexOf(c)], 1);
+  } else if (c === LIFE_DOOR) {
+    drawLifeDoor(px, py, now);
+  } else if (GATES.includes(c)) {
+    const id = GATES.indexOf(c);
+    drawGate(px, py, PAIR[id], 1);
+    ctx.fillStyle = C.ink; ctx.font = `700 12px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+    ctx.fillText(String(id + 1), px + T / 2, py + T / 2 + 4);
+  }
 }
 
 function drawAstralBeam() {
@@ -217,6 +290,20 @@ function drawAstralBeam() {
   const x = S.mw / 2, y = S.mh / 2, angle = S.time * 0.35;
   ctx.strokeStyle = "rgba(190,180,255,.22)"; ctx.lineWidth = T * 1.5;
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(angle) * Math.hypot(S.mw, S.mh), y + Math.sin(angle) * Math.hypot(S.mw, S.mh)); ctx.stroke();
+}
+
+/** Life-force seal: a pulsing green membrane with the Generals still to slay. */
+function drawLifeDoor(px: number, py: number, now: number) {
+  const pulse = reduce ? 0.5 : 0.5 + Math.sin(now * 3 + px * 0.05 + py * 0.05) * 0.5;
+  ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(px, py, T, T);
+  ctx.fillStyle = `rgba(127,209,139,${0.25 + pulse * 0.25})`; ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
+  ctx.strokeStyle = C.life; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) { const yy = py + 8 + i * 8; ctx.moveTo(px + 3, yy); ctx.quadraticCurveTo(px + T / 2, yy + (i % 2 ? -4 : 4), px + T - 3, yy); }
+  ctx.stroke();
+  ctx.strokeRect(px + 1, py + 1, T - 2, T - 2);
+  ctx.fillStyle = C.ink; ctx.font = `700 12px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+  ctx.fillText(String(generalsLeft()), px + T / 2, py + T / 2 + 4);
 }
 
 /** Gate bars; k < 1 while sliding open. */
@@ -230,7 +317,7 @@ function drawGate(px: number, py: number, col: string, k: number) {
 // ---------------------------------------------------------------- objects
 
 function drawFloorObjects(now: number) {
-  if (S.exit) {
+  if (S.exit && inView(S.exit.x, S.exit.y)) {
     const e = S.exit, pulse = reduce ? 0 : Math.sin(now * 3) * 2;
     ctx.fillStyle = "rgba(242,165,65,.12)"; ctx.beginPath(); ctx.arc(e.x, e.y, 22 + pulse, 0, 7); ctx.fill();
     ctx.strokeStyle = C.torch; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 14 + pulse / 2, 0, 7); ctx.stroke();
@@ -240,7 +327,7 @@ function drawFloorObjects(now: number) {
     ctx.fillText(locked ? "LOCKED" : "EXIT", e.x, e.y + 3.5);
   }
   for (const k of S.pickups) {
-    if (!k.alive) continue;
+    if (!k.alive || !inView(k.x, k.y)) continue;
     const { x, y } = k;
     if (k.type === "F") {
       ctx.fillStyle = "#c97a3c"; ctx.beginPath(); ctx.ellipse(x - 2, y, 8, 6, -0.5, 0, 7); ctx.fill();
@@ -258,6 +345,7 @@ function drawFloorObjects(now: number) {
     }
   }
   for (const tr of S.traps) {
+    if (!inView(tr.x, tr.y)) continue;
     const px = tr.tx * T, py = tr.ty * T;
     if (tr.kind === "press") {
       ctx.fillStyle = tr.up ? "#d67236" : tr.warn ? "#ffcc66" : "#4f4033";
@@ -269,17 +357,34 @@ function drawFloorObjects(now: number) {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
       const sx = px + 8 + i * 8, sy = py + 8 + j * 8;
       if (tr.up) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(sx - 3, sy + 3); ctx.lineTo(sx, sy - 5); ctx.lineTo(sx + 3, sy + 3); ctx.fill(); }
-      else { ctx.fillStyle = tr.warn && (reduce || Math.floor(now * 12) % 2) ? C.blood : "#070909"; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
+      else { ctx.fillStyle = tr.warn && (calm || Math.floor(now * 12) % 2) ? C.blood : "#070909"; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
     }
   }
+  // the warning lights also get a shape cue, so a trap about to fire isn't signalled by colour and blinking alone
+  ctx.font = `700 14px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+  for (const tr of S.traps) if (tr.warn && !tr.up && inView(tr.x, tr.y)) {
+    ctx.lineWidth = 3; ctx.strokeStyle = "#070909"; ctx.strokeText("!", tr.x, tr.y - 18);
+    ctx.fillStyle = "#ffcc66"; ctx.fillText("!", tr.x, tr.y - 18);
+  }
+  if (S.event && inView(S.event.x, S.event.y)) drawEvent(now);
+  for (const m of S.mines) {
+    if (!inView(m.x, m.y)) continue;
+    const armed = m.arm <= 0;
+    if (armed) { ctx.strokeStyle = "rgba(232,196,90,.18)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(m.x, m.y, MINE_RADIUS, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = "#3a3324"; ctx.beginPath(); ctx.arc(m.x, m.y, 6, 0, 7); ctx.fill();
+    ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = !armed ? C.dim : calm || Math.floor(now * 4) % 2 ? C.blood : "#5a1a22";
+    ctx.fillRect(m.x - 1.5, m.y - 1.5, 3, 3);
+  }
   for (const b of S.bones) {
+    if (!inView(b.x, b.y)) continue;
     const sh = b.t < 0.8 && !reduce ? Math.sin(now * 40) * 1.5 : 0;
     ctx.fillStyle = C.ink; ctx.globalAlpha = 0.75;
     ctx.fillRect(b.x - 8 + sh, b.y + 2, 10, 2.5); ctx.fillRect(b.x - 2 - sh, b.y - 2, 9, 2.5);
     ctx.beginPath(); ctx.arc(b.x + 5 + sh, b.y + 4, 3.5, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   }
   for (const c of S.coffins) {
-    if (!c.alive) continue;
+    if (!c.alive || !inView(c.x, c.y)) continue;
     const px = c.tx * T, py = c.ty * T;
     ctx.fillStyle = c.hit > 0 ? C.ink : "#4a3a2a";
     ctx.beginPath();
@@ -289,13 +394,17 @@ function drawFloorObjects(now: number) {
     ctx.fillStyle = "#8a7356"; ctx.fillRect(px + 15, py + 8, 2, 14); ctx.fillRect(px + 11, py + 12, 10, 2);
   }
   for (const l of S.levers) {
+    if (!inView(l.x, l.y)) continue;
     const col = PAIR[l.id], { x, y } = l, a = l.on ? 0.6 : -0.6, hx = x + Math.sin(a) * 13, hy = y + 4 - Math.cos(a) * 13;
     if (!l.on) { ctx.globalAlpha = 0.2 + (reduce ? 0 : 0.08 * Math.sin(now * 4)); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     ctx.fillStyle = "#2a2f3b"; ctx.fillRect(x - 9, y + 3, 18, 6); ctx.fillStyle = C.dim; ctx.fillRect(x - 9, y + 3, 18, 2);
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y + 4); ctx.lineTo(hx, hy); ctx.stroke();
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx, hy, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = C.ink; ctx.font = `700 10px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+    ctx.fillText(String(l.id + 1), x, y + 18);
   }
   for (const g of S.gens) {
+    if (!inView(g.x, g.y)) continue;
     const px = g.tx * T, py = g.ty * T;
     if (!g.alive) { ctx.fillStyle = "#2a2f3b"; ctx.fillRect(px + 5, py + 12, 9, 8); ctx.fillRect(px + 16, py + 16, 10, 7); ctx.fillRect(px + 10, py + 6, 7, 6); continue; }
     ctx.fillStyle = g.hit > 0 ? C.ink : "#2b1720"; ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
@@ -309,16 +418,40 @@ function drawFloorObjects(now: number) {
   }
 }
 
+/** Each event has its own shape and a text label, so it reads without colour. Used events go dark. */
+function drawEvent(now: number) {
+  const e = S.event!, { x, y } = e, glow = e.used || reduce ? 0 : 0.1 + 0.06 * Math.sin(now * 3);
+  const col = e.kind === "shrine" ? C.blood : e.kind === "cache" ? C.life : C.wisp;
+  ctx.globalAlpha = e.used ? 0.35 : 1;
+  if (glow) { ctx.fillStyle = col; ctx.globalAlpha = glow; ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.fillStyle = "#1d1a22"; ctx.strokeStyle = col; ctx.lineWidth = 2;
+  if (e.kind === "shrine") { // altar with a drop
+    ctx.fillRect(x - 11, y + 2, 22, 8); ctx.strokeRect(x - 11, y + 2, 22, 8);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.quadraticCurveTo(x + 6, y - 2, x, y); ctx.quadraticCurveTo(x - 6, y - 2, x, y - 12); ctx.fill();
+  } else if (e.kind === "cache") { // crate
+    ctx.fillRect(x - 10, y - 8, 20, 16); ctx.strokeRect(x - 10, y - 8, 20, 16);
+    ctx.beginPath(); ctx.moveTo(x - 10, y - 8); ctx.lineTo(x + 10, y + 8); ctx.moveTo(x + 10, y - 8); ctx.lineTo(x - 10, y + 8); ctx.stroke();
+  } else { // idol
+    ctx.beginPath(); ctx.moveTo(x - 7, y + 10); ctx.lineTo(x - 5, y - 6); ctx.lineTo(x, y - 12); ctx.lineTo(x + 5, y - 6); ctx.lineTo(x + 7, y + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillRect(x - 3, y - 5, 2, 2); ctx.fillRect(x + 1, y - 5, 2, 2);
+  }
+  ctx.fillStyle = col; ctx.font = `700 8px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+  ctx.fillText(e.used ? "USED" : e.kind === "shrine" ? "SHRINE" : e.kind === "cache" ? "CACHE" : "IDOL", x, y + 20);
+  ctx.globalAlpha = 1;
+}
+
 // ---------------------------------------------------------------- enemies
 
 function drawEnemies(now: number) {
   const p = S.p;
   for (const e of S.enemies) {
+    if (!inView(e.x, e.y)) continue;
     if (S.area.style === "observatory" && inAstralBeam(e.x, e.y, S.mw, S.mh, S.time)) {
       ctx.strokeStyle = "#c5bcff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 5, 0, 7); ctx.stroke();
     }
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
     if (e.type === "boss") drawBoss(e, now);
+    else if (e.type === "general") drawGeneral(e, dx / d, dy / d, now);
     else if (e.type === "reaper") drawReaper(e, dx / d, now);
     else if (e.type === "biter" && e.under) {
       const j = reduce ? 0 : Math.sin(now * 20 + e.x) * 2;
@@ -332,6 +465,31 @@ function drawEnemies(now: number) {
       ctx.fillStyle = "#513321"; ctx.fillRect(e.x - 6, e.y - 3, 12, 3);
       ctx.strokeStyle = "#f4d395"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(e.x + dx / d * 6, e.y + dy / d * 6, 8, Math.atan2(dy, dx) - 1.1, Math.atan2(dy, dx) + 1.1); ctx.stroke();
+    } else if (e.type === "shieldbearer") {
+      const fx = e.face?.x ?? dx / d, fy = e.face?.y ?? dy / d;
+      const sx = -fy, sy = fx, cx = e.x + fx * 8, cy = e.y + fy * 8;
+      ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : "#8193ad";
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill();
+      ctx.fillStyle = "#222c3a"; ctx.strokeStyle = "#c4d2e6"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 8, cy + sy * 8);
+      ctx.lineTo(cx + fx * 5 + sx * 7, cy + fy * 5 + sy * 7);
+      ctx.lineTo(cx + fx * 7, cy + fy * 7);
+      ctx.lineTo(cx + fx * 5 - sx * 7, cy + fy * 5 - sy * 7);
+      ctx.lineTo(cx - sx * 8, cy - sy * 8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (e.type === "summoner") {
+      ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : "#8a63b8";
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill();
+      ctx.fillStyle = "#352345";
+      ctx.beginPath(); ctx.moveTo(e.x - 8, e.y - 5); ctx.lineTo(e.x, e.y - e.r - 3); ctx.lineTo(e.x + 8, e.y - 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#f0c5ff";
+      ctx.fillRect(e.x - 5 + dx / d * 2, e.y - 2 + dy / d * 2, 3, 3);
+      ctx.fillRect(e.x + 2 + dx / d * 2, e.y - 2 + dy / d * 2, 3, 3);
+      if ((e.summonWind ?? 0) > 0) {
+        ctx.strokeStyle = "#d8a5ff"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 5 + Math.sin(now * 12) * 2, 0, 7); ctx.stroke();
+      }
     } else if (e.type === "lobber") {
       const lift = (e.wind || 0) > 0 ? -5 : 0, ux = dx / d, uy = dy / d;
       ctx.fillStyle = "#3b2f5c"; ctx.beginPath(); ctx.arc(e.x - ux * 7, e.y - uy * 7 - 2, 6.5, 0, 7); ctx.fill();
@@ -361,23 +519,71 @@ function drawReaper(e: Enemy, ux: number, now: number) {
   ctx.globalAlpha = 1;
 }
 
+const BOSS_LOOK = {
+  brute: { body: "#7f263b", rim: "#e76a73", ring: "242,165,65" },
+  warlock: { body: "#3d2a6b", rim: "#b59cff", ring: "201,182,255" },
+  brood: { body: "#3f4a1c", rim: "#b9d36a", ring: "185,211,106" },
+} as const;
+
+/** Champions differ in shape (horns, hood, egg sacs), not only colour; wind-ups draw a ring. */
 function drawBoss(e: Enemy, now: number) {
+  const pattern = e.pattern ?? "brute", look = BOSS_LOOK[pattern];
   const pulse = reduce ? 0 : Math.sin(now * 5) * 2;
-  if ((e.chargeWind || 0) > 0) {
-    ctx.strokeStyle = `rgba(242,165,65,${0.35 + (e.chargeWind || 0) * 0.5})`;
+  const wind = (pattern === "brute" ? e.chargeWind : e.castWind) || 0;
+  if (wind > 0) {
+    ctx.strokeStyle = `rgba(${look.ring},${0.35 + wind * 0.5})`;
     ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.stroke();
+    if (pattern !== "brute") { ctx.beginPath(); ctx.arc(e.x, e.y, 34 + pulse, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = C.ink; ctx.font = `700 10px ${DISPLAY_FONT}`; ctx.textAlign = "center";
+    ctx.fillText(pattern === "brute" ? "CHARGE!" : pattern === "warlock" ? "BOLTS!" : "BROOD!", e.x, e.y - (e.enraged ? 44 : 36));
   }
-  ctx.fillStyle = "rgba(214,67,91,.2)"; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.fill();
-  ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : "#7f263b";
+  ctx.fillStyle = `rgba(${look.ring},.14)`; ctx.beginPath(); ctx.arc(e.x, e.y, 27 + pulse, 0, 7); ctx.fill();
+  ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : look.body;
   ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 7); ctx.fill();
-  ctx.strokeStyle = "#e76a73"; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.fillStyle = "#401322";
-  ctx.beginPath(); ctx.moveTo(e.x - 10, e.y - 9); ctx.lineTo(e.x - 18, e.y - 25); ctx.lineTo(e.x - 3, e.y - 16); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(e.x + 10, e.y - 9); ctx.lineTo(e.x + 18, e.y - 25); ctx.lineTo(e.x + 3, e.y - 16); ctx.fill();
-  ctx.fillStyle = C.torch;
+  ctx.strokeStyle = look.rim; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = "#1c1224";
+  if (pattern === "brute") { // horns
+    ctx.beginPath(); ctx.moveTo(e.x - 10, e.y - 9); ctx.lineTo(e.x - 18, e.y - 25); ctx.lineTo(e.x - 3, e.y - 16); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(e.x + 10, e.y - 9); ctx.lineTo(e.x + 18, e.y - 25); ctx.lineTo(e.x + 3, e.y - 16); ctx.fill();
+  } else if (pattern === "warlock") { // hood and orbiting runes
+    ctx.beginPath(); ctx.moveTo(e.x - 13, e.y - 8); ctx.lineTo(e.x, e.y - 28); ctx.lineTo(e.x + 13, e.y - 8); ctx.fill();
+    ctx.fillStyle = look.rim;
+    for (let i = 0; i < 3; i++) { const a = (reduce ? 0 : now * 1.6) + i * 2.09; ctx.fillRect(e.x + Math.cos(a) * 23 - 2, e.y + Math.sin(a) * 23 - 2, 4, 4); }
+  } else { // egg sacs
+    ctx.fillStyle = "#c9d98f";
+    for (const [dx, dy] of [[-12, 10], [0, 15], [12, 10]]) { ctx.beginPath(); ctx.arc(e.x + dx, e.y + dy, 4.5, 0, 7); ctx.fill(); }
+  }
+  ctx.fillStyle = e.enraged ? C.blood : C.torch;
   ctx.fillRect(e.x - 7, e.y - 3, 4, 4); ctx.fillRect(e.x + 3, e.y - 3, 4, 4);
+  if (e.enraged) { ctx.fillStyle = C.blood; ctx.font = `700 9px ${DISPLAY_FONT}`; ctx.textAlign = "center"; ctx.fillText("ENRAGED", e.x, e.y - 33); }
   ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(e.x - 20, e.y - 29, 40, 4);
   ctx.fillStyle = C.blood; ctx.fillRect(e.x - 20, e.y - 29, 40 * Math.max(0, e.hp) / (e.maxHp || e.hp), 4);
+}
+
+/** A heavy armoured guard: crested helm, shoulder plates, health bar, and a slam ring while winding up. */
+function drawGeneral(e: Enemy, ux: number, uy: number, now: number) {
+  const wind = e.slamWind ?? 0;
+  if (wind > 0) {
+    const k = 1 - wind / GENERAL.slam.wind, r = GENERAL.slam.radius * T;
+    ctx.fillStyle = `rgba(214,67,91,${0.1 + k * 0.2})`; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(214,67,91,${0.5 + k * 0.4})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 7); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.font = `700 10px ${DISPLAY_FONT}`; ctx.textAlign = "center"; ctx.fillText("SLAM!", e.x, e.y - 36);
+  }
+  const bob = reduce || !e.awake ? 0 : Math.sin(now * 6 + e.x) * 1;
+  ctx.fillStyle = "rgba(127,209,139,.12)"; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 7, 0, 7); ctx.fill();
+  ctx.fillStyle = "#3a2a1c"; // shoulder plates
+  ctx.beginPath(); ctx.arc(e.x - uy * 12, e.y + ux * 12 + bob, 7, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(e.x + uy * 12, e.y - ux * 12 + bob, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = (e.hit || 0) > 0 ? C.ink : "#7a2333";
+  ctx.beginPath(); ctx.arc(e.x, e.y + bob, e.r, 0, 7); ctx.fill();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = C.gold; // crest
+  ctx.beginPath(); ctx.moveTo(e.x - 6, e.y - 10 + bob); ctx.lineTo(e.x, e.y - e.r - 9 + bob); ctx.lineTo(e.x + 6, e.y - 10 + bob); ctx.fill();
+  ctx.fillStyle = "#1a0e10"; ctx.fillRect(e.x - 8 + ux * 3, e.y - 3 + uy * 3 + bob, 16, 4); // visor
+  ctx.fillStyle = e.awake ? C.life : C.dim;
+  ctx.fillRect(e.x - 6 + ux * 3, e.y - 2 + uy * 3 + bob, 3, 2); ctx.fillRect(e.x + 3 + ux * 3, e.y - 2 + uy * 3 + bob, 3, 2);
+  ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(e.x - 18, e.y - 30, 36, 4);
+  ctx.fillStyle = C.life; ctx.fillRect(e.x - 18, e.y - 30, 36 * Math.max(0, e.hp) / (e.maxHp || e.hp), 4);
 }
 
 function drawBiter(e: Enemy, ux: number, uy: number, now: number) {
@@ -448,11 +654,33 @@ function drawProjectiles(now: number) {
   }
 }
 
+/** Recent player positions for the cosmetic trail; cleared when the floor changes. */
+const trail: { x: number; y: number }[] = [];
+let trailFloor: object | null = null;
+
+/** Cosmetic only. Not drawn under reduced effects, since it is motion that carries no information. */
+function drawTrail(p: Player) {
+  if (trailFloor !== S) { trailFloor = S; trail.length = 0; }
+  const t = settings.trail;
+  if (!t || reduce) { trail.length = 0; return; }
+  const last = trail[trail.length - 1];
+  if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 6) { trail.push({ x: p.x, y: p.y }); if (trail.length > 12) trail.shift(); }
+  ctx.fillStyle = TRAILS[t].color;
+  for (let i = 0; i < trail.length - 1; i++) {
+    const k = (i + 1) / trail.length;
+    ctx.globalAlpha = 0.35 * k;
+    ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, 3 + 4 * k, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawPlayer(p: Player) {
+  drawTrail(p);
   ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 10, 4, 0, 0, 7); ctx.fill();
   ctx.fillStyle = p.blink > 0 ? C.ink : C[p.cls.color];
   ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
   ctx.strokeStyle = "#3a2408"; ctx.lineWidth = 2; ctx.stroke();
+  if (gameSettings.highContrast) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 3, 0, 7); ctx.stroke(); }
   const fx = p.face.x, fy = p.face.y;
   ctx.fillStyle = "#3a2408"; ctx.beginPath();
   ctx.moveTo(p.x + fx * 15, p.y + fy * 15); ctx.lineTo(p.x + fx * 6 - fy * 5, p.y + fy * 6 + fx * 5); ctx.lineTo(p.x + fx * 6 + fy * 5, p.y + fy * 6 - fx * 5);
@@ -466,7 +694,7 @@ function drawScreenOverlays(camX: number, camY: number, now: number) {
   // torchlight: shrinks with health; lights-out shrinks it hard
   const sx = (p.x - camX) * zoom, sy = (p.y - camY) * zoom, R = Math.max(cw, ch);
   let light = 0.22 + 0.38 * Math.min(1, Math.max(0, p.hp) / p.maxHp);
-  if (S.flick && !reduce && Math.floor(now * 10) % 2) light *= 0.8;
+  if (S.flick && !calm && Math.floor(now * 10) % 2) light *= 0.8;
   const radii = S.dark
     ? blackoutRadii(zoom, p.hp / p.maxHp)
     : { inner: R * light * 0.5, outer: R * (light + 0.35) };
@@ -478,7 +706,8 @@ function drawScreenOverlays(camX: number, camY: number, now: number) {
   if (S.dark) for (const e of S.enemies) { // glowing eyes in the dark
     const ex = (e.x - camX) * zoom, ey = (e.y - camY) * zoom;
     if (ex < -10 || ey < -10 || ex > cw + 10 || ey > ch + 10) continue;
-    ctx.fillStyle = e.type === "reaper" ? "#f4f0ff" : e.type === "biter" ? "#d9f27a" : "#ff5a6e";
+    ctx.fillStyle = e.type === "reaper" ? "#f4f0ff" : e.type === "biter" ? "#d9f27a"
+      : e.type === "shieldbearer" ? "#c4d2e6" : e.type === "summoner" ? "#f0c5ff" : e.type === "general" ? "#9df0a8" : "#ff5a6e";
     ctx.fillRect(ex - 4 * zoom, ey - 3 * zoom, 2.5 * zoom, 2.5 * zoom); ctx.fillRect(ex + 1.5 * zoom, ey - 3 * zoom, 2.5 * zoom, 2.5 * zoom);
   }
   if (p.hurt > 0.02) {
